@@ -1,0 +1,46 @@
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "${MIGRATOR_WORKSPACE}"
+      ],
+      "description": "Read legacy files, scaffold target application, and update migration_state.json."
+    },
+    "shell": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-shell-server"
+      ],
+      "env": {
+        "ALLOW_COMMANDS": "php,composer,npm,npx,git,mysql,sqlite3,curl,lsof,kill"
+      },
+      "description": "Execute build, artisan, npm, git checkpoint, and local dev server commands."
+    },
+    "database": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@bytebase/dbhub",
+        "--dsn",
+        "${LEGACY_DB_DSN}"
+      ],
+      "env": {
+        "READ_ONLY": "true"
+      },
+      "description": "Read-only inspection of legacy database tables, foreign keys, indexes, and sample rows."
+    },
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@latest",
+        "--headless"
+      ],
+      "description": "Run E2E verification, capture DOM snapshots, console logs, and network traces."
+    }
+  }
+}

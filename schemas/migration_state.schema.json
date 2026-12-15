@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sandip-web-migrator.dev/schemas/migration_state.schema.json",
+  "title": "Sandip Web Migrator State",
+  "description": "Persistent state tracker for module-by-module legacy web application migrations.",
+  "type": "object",
+  "required": [
+    "project_name",
+    "source_stack",
+    "target_stack",
+    "current_phase",
+    "legacy_url",
+    "target_url",
+    "last_checkpoint_commit",
+    "modules"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "project_name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name of the application being migrated."
+    },
+    "source_stack": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the legacy stack (e.g., procedural-php-mysql)."
+    },
+    "target_stack": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identifier of the target stack (e.g., laravel-11, nextjs-15)."
+    },
+    "current_phase": {
+      "type": "string",
+      "enum": [
+        "discovery",
+        "baseline_e2e",
+        "migrating",
+        "completed",
+        "blocked"
+      ],
+      "description": "Current sequential phase of the migration workflow."
+    },
+    "legacy_url": {
+      "type": "string",
+      "format": "uri",
+      "description": "Base URL where the legacy application is served during baseline testing."
+    },
+    "target_url": {
+      "type": "string",
+      "format": "uri",
+      "description": "Base URL where the target application is served during verification."
+    },
+    "last_checkpoint_commit": {
+      "type": "string",
+      "description": "Git commit hash of the most recent verified module checkpoint, or empty string if none."
+    },
+    "modules": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Ordered list of migration modules, sorted by dependency priority.",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "priority",
+          "status",
+          "legacy_files",
+          "db_tables",
+          "e2e_spec",
+          "retry_count"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-_]*$",
+            "description": "Unique slug for the module (used in git commit messages)."
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Execution order (1 = highest priority / fewest dependencies)."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "in_progress",
+              "tested",
+              "committed",
+              "blocked"
+            ],
+            "description": "Lifecycle status of the module."
+          },
+          "legacy_files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Relative paths of legacy source files belonging to this module."
+          },
+          "db_tables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Database tables read or written by this module."
+          },
+          "e2e_spec": {
+            "type": "string",
+            "description": "Relative path to the Playwright E2E spec verifying this module."
+          },
+          "retry_count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5,
+            "description": "Number of self-healing retries attempted for this module (hard limit: 5)."
+          }
+        }
+      }
+    }
+  }
+}

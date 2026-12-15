@@ -1,0 +1,157 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate Schemas, Config & Docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install jsonschema & pyyaml
+        run: pip install --quiet jsonschema pyyaml
+
+      - name: Validate JSON files and migration_state schema
+        run: |
+          python3 - <<'EOF'
+          import json
+          import jsonschema
+
+          with open("schemas/migration_state.schema.json") as f:
+              schema = json.load(f)
+          with open("mcp-config.json") as f:
+              mcp = json.load(f)
+          assert "mcpServers" in mcp, "mcp-config.json missing mcpServers"
+
+          sample_state = {
+              "project_name": "legacy-php-crud",
+              "source_stack": "procedural-php-mysql",
+              "target_stack": "laravel-11",
+              "current_phase": "discovery",
+              "legacy_url": "http://localhost:8000",
+              "target_url": "http://localhost:8001",
+              "last_checkpoint_commit": "",
+              "modules": [
+                  {
+                      "name": "auth",
+                      "priority": 1,
+                      "status": "pending",
+                      "legacy_files": ["login.php", "logout.php"],
+                      "db_tables": ["users"],
+                      "e2e_spec": "tests/e2e/auth.spec.ts",
+                      "retry_count": 0
+                  }
+              ]
+          }
+          jsonschema.validate(instance=sample_state, schema=schema)
+          print("Schema and MCP config validated successfully.")
+          EOF
+
+      - name: Validate SKILL.md frontmatter and referenced files
+        run: |
+          python3 - <<'EOF'
+          import os
+          import yaml
+
+          with open("SKILL.md") as f:
+              text = f.read()
+          parts = text.split("---", 2)
+          assert len(parts) >= 3, "SKILL.md missing YAML frontmatter"
+          meta = yaml.safe_load(parts[1])
+          assert meta.get("name") == "sandip-web-migrator"
+          assert isinstance(meta.get("description"), str) and len(meta["description"]) > 10
+
+          required_files = [
+              "schemas/migration_state.schema.json",
+              "templates/MIGRATION_PLAN.template.md",
+              "templates/ERROR_REPORT.template.md",
+              "templates/playwright.config.template.ts",
+              "references/php-to-laravel.md",
+              "references/php-to-nextjs.md",
+              "references/e2e-testing-standards.md",
+              "references/self-healing-rules.md",
+          ]
+          for path in required_files:
+              assert os.path.isfile(path), f"Missing referenced file: {path}"
+          print("SKILL.md frontmatter and all referenced files verified.")
+          EOF
+
+  php-lint:
+    name: Lint Legacy PHP Fixture
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: none
+
+      - name: Run php -l on fixture files
+        run: |
+          for f in tests/fixtures/legacy-php-crud/*.php; do
+            php -l "$f"
+          done
+
+  fixture-smoke-test:
+    name: Legacy PHP + MySQL Smoke Test
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: rootpassword
+          MYSQL_DATABASE: legacy_crud
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -prootpassword"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mysqli
+          tools: none
+
+      - name: Seed MySQL database
+        run: |
+          mysql -h 127.0.0.1 -uroot -prootpassword < tests/fixtures/legacy-php-crud/schema.sql
+
+      - name: Start PHP server and run auth + list smoke test
+        env:
+          DB_HOST: 127.0.0.1
+          DB_USER: root
+          DB_PASS: rootpassword
+          DB_NAME: legacy_crud
+        run: |
+          php -S 127.0.0.1:8000 -t tests/fixtures/legacy-php-crud >/tmp/php.log 2>&1 &
+          SERVER_PID=$!
+          trap "kill $SERVER_PID || true" EXIT
+          sleep 2
+
+          # Unauthenticated /index.php should redirect to /login.php
+          CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/index.php)
+          test "$CODE" = "302"
+
+          # Login with demo credentials and verify seeded item renders
+          curl -fsSL -c /tmp/cookies.txt -b /tmp/cookies.txt \
+            -d "email=demo@example.com&password=password123" \
+            http://127.0.0.1:8000/login.php | grep -q "Legacy Server Audit"
+          echo "Fixture smoke test passed."

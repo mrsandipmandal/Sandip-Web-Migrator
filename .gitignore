@@ -1,0 +1,25 @@
+# Dependencies & caches
+node_modules/
+vendor/
+.npm/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Migration runtime outputs (generated per-project)
+migration_state.json
+MIGRATION_PLAN.md
+ERROR_REPORT.md
+
+# Playwright artifacts
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.log
