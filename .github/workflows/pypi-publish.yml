@@ -24,11 +24,11 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Stage skill assets into package
+      - name: Stage skill and CLI assets into package
         run: |
           mkdir -p sandip_web_migrator/assets
-          cp SKILL.md mcp-config.json sandip_web_migrator/assets/
-          cp -r schemas templates references sandip_web_migrator/assets/
+          cp SKILL.md mcp-config.json package.json sandip_web_migrator/assets/
+          cp -r schemas templates references bin src sandip_web_migrator/assets/
 
       - name: Build wheel and sdist
         run: |

@@ -23,9 +23,12 @@ def _resolve_assets_root() -> Path:
 
 
 def _find_node_cli() -> Path | None:
-    candidate = REPO_ROOT / "bin" / "cli.js"
-    if candidate.is_file() and shutil.which("node"):
-        return candidate
+    for candidate in (
+        REPO_ROOT / "bin" / "cli.js",
+        PACKAGE_DIR / "assets" / "bin" / "cli.js",
+    ):
+        if candidate.is_file() and shutil.which("node"):
+            return candidate
     return None
 
 

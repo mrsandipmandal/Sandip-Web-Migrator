@@ -40,7 +40,10 @@ include = ["sandip_web_migrator*"]
 sandip_web_migrator = [
   "assets/SKILL.md",
   "assets/mcp-config.json",
+  "assets/package.json",
   "assets/schemas/*",
   "assets/templates/*",
   "assets/references/*",
+  "assets/bin/*",
+  "assets/src/*",
 ]

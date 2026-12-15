@@ -70,19 +70,21 @@ Sandip-Web-Migrator/
 
 ## Quick Start
 
-### 1. Install via npm CLI (Recommended) or Git Clone
+### 1. Install via PyPI (Recommended) or Git Clone
 
-Scaffold `SKILL.md`, `mcp-config.json`, `schemas/`, `templates/`, and `references/` directly into your project's `.agents/skills/sandip-web-migrator` directory:
+Install the Python package (zero external pip dependencies):
 
 ```bash
-npx sandip-web-migrator init
+pip install Sandip-Web-Migrator
 ```
 
-Or check prerequisites and validate an existing `migration_state.json`:
+Then initialize the skill and MCP assets in your project, or run migration commands directly:
 
 ```bash
-npx sandip-web-migrator doctor
-npx sandip-web-migrator validate migration_state.json
+swm init
+swm doctor
+swm migrate /path/to/legacy-app --target-stack laravel-13-react
+swm repair --dir /path/to/legacy-app-migrated --verify
 ```
 
 Alternatively, clone directly into your global skills directory:
@@ -142,7 +144,7 @@ Demo login: `demo@example.com` / `password123`.
 
 ## Packaging & Distribution
 
-- **npm CLI (`package.json` + `bin/cli.js`):** Zero-dependency Node.js CLI (`init`, `validate`, `doctor`). Releases are automated via [`.github/workflows/publish.yml`](.github/workflows/publish.yml) when pushing a `v*` tag (requires `NPM_TOKEN` repository secret).
+- **PyPI Package (`Sandip-Web-Migrator`):** Zero-dependency Python CLI (`sandip-web-migrator` / `swm`) bundling the Agent Skill, MCP config, and migration engines. Automated releases run via [`.github/workflows/pypi-publish.yml`](.github/workflows/pypi-publish.yml) using PyPI Trusted Publishing (OIDC) on `v*` tags.
 - **GitHub / AI Agent Skill:** Can also be cloned directly into `~/.agents/skills/sandip-web-migrator`.
 
 ---
