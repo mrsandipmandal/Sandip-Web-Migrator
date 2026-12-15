@@ -178,7 +178,7 @@ function cmdValidate(args) {
     'last_checkpoint_commit',
     'modules',
   ];
-  const validPhases = new Set(['discovery', 'baseline_e2e', 'migrating', 'completed', 'blocked']);
+  const validPhases = new Set(['discovery', 'baseline_e2e', 'migrating', 'completed', 'completed_with_issues', 'blocked']);
   const validStatuses = new Set(['pending', 'in_progress', 'tested', 'committed', 'blocked']);
   const errors = [];
 

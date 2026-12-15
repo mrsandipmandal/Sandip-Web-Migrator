@@ -89,6 +89,10 @@ def cmd_validate(args: list[str]) -> int:
     if missing:
         print(f"Validation failed: missing {', '.join(missing)}", file=sys.stderr)
         return 1
+    valid_phases = {"discovery", "baseline_e2e", "migrating", "completed", "completed_with_issues", "blocked"}
+    if state.get("current_phase") not in valid_phases:
+        print(f"Validation failed: invalid current_phase '{state.get('current_phase')}'", file=sys.stderr)
+        return 1
     print(f"Valid migration_state.json ({len(state.get('modules', []))} module(s), phase: {state['current_phase']}).")
     return 0
 

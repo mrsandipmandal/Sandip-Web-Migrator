@@ -38,6 +38,7 @@
         "baseline_e2e",
         "migrating",
         "completed",
+        "completed_with_issues",
         "blocked"
       ],
       "description": "Current sequential phase of the migration workflow."

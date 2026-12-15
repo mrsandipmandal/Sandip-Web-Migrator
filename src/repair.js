@@ -125,6 +125,11 @@ function cmdRepair(options) {
   fs.writeFileSync(path.join(absDir, 'SECURITY_REPORT.md'), generateSecurityReportMd(absDir, audit), 'utf8');
 
   if (options.verify) {
+    const allCommitted = state.modules.every((m) => m.status === 'committed');
+    if (allCommitted) {
+      state.current_phase = testRun.allPassed && audit.gate === 'PASSED' ? 'completed' : 'completed_with_issues';
+      saveState(statePath, state);
+    }
     fs.writeFileSync(path.join(absDir, 'MIGRATION_REPORT.md'), generateMigrationReportMd(state, audit), 'utf8');
     console.log(`Verification complete (no code modified). Tests: ${testRun.allPassed ? 'PASSED' : 'FAILED'} | Security Gate: ${audit.gate}`);
     for (const r of testRun.results) {

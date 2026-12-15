@@ -104,6 +104,16 @@ test('security audit flags weak MD5 and hardcoded secrets', () => {
     const secReport = fs.readFileSync(path.join(outDir, 'SECURITY_REPORT.md'), 'utf8');
     assert.match(secReport, /Hardcoded Secret/);
     assert.match(secReport, /Weak Cryptography/);
+
+    // Even if all modules were marked committed, security failure must yield completed_with_issues
+    const statePath = path.join(outDir, 'migration_state.json');
+    const st = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    st.modules.forEach((m) => { m.status = 'committed'; });
+    fs.writeFileSync(statePath, JSON.stringify(st, null, 2));
+    runCli(['repair', '--dir', outDir, '--verify']);
+    const updated = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    assert.equal(updated.current_phase, 'completed_with_issues');
+    assert.equal(runCli(['validate', statePath]).status, 0);
   } finally {
     fs.rmSync(outDir, { recursive: true, force: true });
   }
