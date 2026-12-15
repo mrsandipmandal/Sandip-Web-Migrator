@@ -1,0 +1,44 @@
+{
+  "name": "sandip-web-migrator",
+  "version": "0.1.0",
+  "description": "AI Agent Skill and MCP workflow for module-by-module legacy web application migrations with Playwright E2E verification.",
+  "bin": {
+    "sandip-web-migrator": "./bin/cli.js"
+  },
+  "files": [
+    "bin/",
+    "SKILL.md",
+    "mcp-config.json",
+    "schemas/",
+    "templates/",
+    "references/",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node bin/cli.js --version && node bin/cli.js --help && node bin/cli.js doctor"
+  },
+  "keywords": [
+    "ai-agent",
+    "mcp",
+    "migration",
+    "playwright",
+    "laravel",
+    "nextjs",
+    "php",
+    "skill"
+  ],
+  "author": "Sandip Mandal",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mrsandipmandal/Sandip-Web-Migrator.git"
+  },
+  "homepage": "https://github.com/mrsandipmandal/Sandip-Web-Migrator#readme",
+  "bugs": {
+    "url": "https://github.com/mrsandipmandal/Sandip-Web-Migrator/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

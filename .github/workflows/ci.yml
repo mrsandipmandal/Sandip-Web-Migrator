@@ -88,6 +88,46 @@ jobs:
           print("SKILL.md frontmatter and all referenced files verified.")
           EOF
 
+  cli-test:
+    name: Test npm CLI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Run CLI commands (help, doctor, init, validate)
+        run: |
+          npm test
+          node bin/cli.js init --target /tmp/test-skill
+          test -f /tmp/test-skill/SKILL.md
+          test -f /tmp/test-skill/mcp-config.json
+          cat <<'EOF' > /tmp/sample_state.json
+          {
+            "project_name": "demo",
+            "source_stack": "procedural-php-mysql",
+            "target_stack": "laravel-11",
+            "current_phase": "discovery",
+            "legacy_url": "http://localhost:8000",
+            "target_url": "http://localhost:8001",
+            "last_checkpoint_commit": "",
+            "modules": [
+              {
+                "name": "auth",
+                "priority": 1,
+                "status": "pending",
+                "legacy_files": ["login.php"],
+                "db_tables": ["users"],
+                "e2e_spec": "tests/e2e/auth.spec.ts",
+                "retry_count": 0
+              }
+            ]
+          }
+          EOF
+          node bin/cli.js validate /tmp/sample_state.json
+
   php-lint:
     name: Lint Legacy PHP Fixture
     runs-on: ubuntu-latest

@@ -70,9 +70,22 @@ Sandip-Web-Migrator/
 
 ## Quick Start
 
-### 1. Install as an AI Agent Skill
+### 1. Install via npm CLI (Recommended) or Git Clone
 
-Clone into your agent's skills directory (works with Antigravity, Claude Code, Cursor, Codex, etc.):
+Scaffold `SKILL.md`, `mcp-config.json`, `schemas/`, `templates/`, and `references/` directly into your project's `.agents/skills/sandip-web-migrator` directory:
+
+```bash
+npx sandip-web-migrator init
+```
+
+Or check prerequisites and validate an existing `migration_state.json`:
+
+```bash
+npx sandip-web-migrator doctor
+npx sandip-web-migrator validate migration_state.json
+```
+
+Alternatively, clone directly into your global skills directory:
 
 ```bash
 git clone https://github.com/mrsandipmandal/Sandip-Web-Migrator.git ~/.agents/skills/sandip-web-migrator
@@ -129,8 +142,8 @@ Demo login: `demo@example.com` / `password123`.
 
 ## Packaging & Distribution
 
-- **Current Distribution:** Native AI Agent Skill + MCP template (`git clone` or skills CLI).
-- **Recommended Package Format (Future CLI):** **`npm`** (e.g., `npx sandip-web-migrator init`), because all configured MCP servers and Playwright run on Node.js. A PyPI package is not recommended since there is no Python runtime dependency.
+- **npm CLI (`package.json` + `bin/cli.js`):** Zero-dependency Node.js CLI (`init`, `validate`, `doctor`). Releases are automated via [`.github/workflows/publish.yml`](.github/workflows/publish.yml) when pushing a `v*` tag (requires `NPM_TOKEN` repository secret).
+- **GitHub / AI Agent Skill:** Can also be cloned directly into `~/.agents/skills/sandip-web-migrator`.
 
 ---
 
