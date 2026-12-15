@@ -23,6 +23,53 @@ function saveState(statePath, state) {
   fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + '\n', 'utf8');
 }
 
+function findPhpFiles(dir, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (['vendor', 'node_modules', '.git'].includes(entry.name)) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) findPhpFiles(full, out);
+    else if (entry.name.endsWith('.php')) out.push(full);
+  }
+  return out;
+}
+
+function runTargetTests(absDir) {
+  const results = [];
+  const phpFiles = findPhpFiles(absDir);
+  if (phpFiles.length > 0 && spawnSync('php', ['--version'], { encoding: 'utf8' }).status === 0) {
+    let lintFailed = false;
+    for (const f of phpFiles) {
+      const res = spawnSync('php', ['-l', f], { encoding: 'utf8' });
+      if (res.status !== 0) {
+        lintFailed = true;
+        results.push({ suite: `php-lint:${path.relative(absDir, f)}`, passed: false, detail: res.stderr || res.stdout });
+      }
+    }
+    if (!lintFailed) {
+      results.push({ suite: `php-lint (${phpFiles.length} files)`, passed: true, detail: 'All PHP files passed syntax check.' });
+    }
+  }
+
+  if (fs.existsSync(path.join(absDir, 'artisan')) && fs.existsSync(path.join(absDir, 'vendor'))) {
+    const res = spawnSync('php', ['artisan', 'test'], { cwd: absDir, encoding: 'utf8' });
+    results.push({ suite: 'php artisan test', passed: res.status === 0, detail: (res.stdout || res.stderr || '').trim().slice(0, 300) });
+  }
+
+  if (fs.existsSync(path.join(absDir, 'package.json')) && fs.existsSync(path.join(absDir, 'node_modules'))) {
+    const res = spawnSync('npm', ['test'], { cwd: absDir, encoding: 'utf8' });
+    results.push({ suite: 'npm test', passed: res.status === 0, detail: (res.stdout || res.stderr || '').trim().slice(0, 300) });
+  }
+
+  if (fs.existsSync(path.join(absDir, 'playwright.config.ts')) && fs.existsSync(path.join(absDir, 'node_modules', '@playwright', 'test'))) {
+    const res = spawnSync('npx', ['playwright', 'test'], { cwd: absDir, encoding: 'utf8' });
+    results.push({ suite: 'playwright e2e', passed: res.status === 0, detail: (res.stdout || res.stderr || '').trim().slice(0, 300) });
+  }
+
+  const allPassed = results.every((r) => r.passed);
+  return { allPassed, results };
+}
+
 function cmdStatus(targetDir) {
   const absDir = path.resolve(targetDir || process.cwd());
   const { state } = loadState(absDir);
@@ -73,12 +120,16 @@ function cmdRepair(options) {
     targets = targets.filter((m) => m.status === 'pending');
   }
 
+  const testRun = runTargetTests(absDir);
   const audit = runSecurityAudit(absDir);
   fs.writeFileSync(path.join(absDir, 'SECURITY_REPORT.md'), generateSecurityReportMd(absDir, audit), 'utf8');
 
   if (options.verify) {
     fs.writeFileSync(path.join(absDir, 'MIGRATION_REPORT.md'), generateMigrationReportMd(state, audit), 'utf8');
-    console.log(`Verification complete (no code modified). Security Gate: ${audit.gate}`);
+    console.log(`Verification complete (no code modified). Tests: ${testRun.allPassed ? 'PASSED' : 'FAILED'} | Security Gate: ${audit.gate}`);
+    for (const r of testRun.results) {
+      console.log(`  ${r.passed ? '[PASS]' : '[FAIL]'} ${r.suite}`);
+    }
     cmdStatus(absDir);
     return;
   }
@@ -98,10 +149,11 @@ function cmdRepair(options) {
 
   saveState(statePath, state);
   fs.writeFileSync(path.join(absDir, 'MIGRATION_REPORT.md'), generateMigrationReportMd(state, audit), 'utf8');
-  console.log(`Updated migration_state.json, MIGRATION_REPORT.md, and SECURITY_REPORT.md (Security Gate: ${audit.gate}).`);
+  console.log(`Updated migration_state.json, MIGRATION_REPORT.md, and SECURITY_REPORT.md (Tests: ${testRun.allPassed ? 'PASSED' : 'FAILED'}, Security Gate: ${audit.gate}).`);
 }
 
 module.exports = {
   cmdStatus,
   cmdRepair,
+  runTargetTests,
 };

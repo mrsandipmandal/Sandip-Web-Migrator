@@ -108,3 +108,72 @@ test('security audit flags weak MD5 and hardcoded secrets', () => {
     fs.rmSync(outDir, { recursive: true, force: true });
   }
 });
+
+test('codegen, db checksums, strangler artifacts, and php-lint verification', () => {
+  const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'swm-strangler-'));
+  try {
+    const mig = runCli(['migrate', FIXTURE, '--output', outDir, '--strategy', 'strangler', '--db-mode', 'schema-and-data']);
+    assert.equal(mig.status, 0, mig.stderr);
+
+    assert.ok(fs.existsSync(path.join(outDir, 'routes', 'web.php')));
+    assert.ok(fs.existsSync(path.join(outDir, 'app', 'Http', 'Controllers', 'AuthController.php')));
+    assert.ok(fs.existsSync(path.join(outDir, 'database', 'migration_checksums.sql')));
+    assert.ok(fs.existsSync(path.join(outDir, 'database', 'batch_verify.sh')));
+    assert.ok(fs.existsSync(path.join(outDir, 'strangler', 'nginx.conf')));
+    assert.ok(fs.existsSync(path.join(outDir, 'strangler', 'worktrees.sh')));
+
+    const ver = runCli(['repair', '--dir', outDir, '--verify']);
+    assert.equal(ver.status, 0);
+    assert.match(ver.stdout, /Tests: PASSED/);
+    assert.match(ver.stdout, /\[PASS\] php-lint/);
+  } finally {
+    fs.rmSync(outDir, { recursive: true, force: true });
+  }
+});
+
+test('differential testing compares endpoints and enforces side-effect guard', async () => {
+  const http = require('node:http');
+  const { runDifferentialTests } = require('../src/diff_test');
+
+  const srv1 = http.createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end('<h1>Items</h1><input type="hidden" name="_token" value="abc123">');
+  });
+  const srv2 = http.createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/html' });
+    res.end('<h1>Items</h1><input type="hidden" name="_token" value="xyz789">');
+  });
+
+  await new Promise((r) => srv1.listen(0, '127.0.0.1', r));
+  await new Promise((r) => srv2.listen(0, '127.0.0.1', r));
+
+  try {
+    const url1 = `http://127.0.0.1:${srv1.address().port}`;
+    const url2 = `http://127.0.0.1:${srv2.address().port}`;
+
+    const summary = await runDifferentialTests({
+      legacyUrl: url1,
+      targetUrl: url2,
+      routes: [
+        { legacy: '/index.php', target: '/items', method: 'GET' },
+        { legacy: '/delete.php', target: '/items/1', method: 'POST' },
+      ],
+    });
+
+    assert.equal(summary.allMatched, true);
+    assert.equal(summary.results[0].match, true);
+    assert.equal(summary.results[1].skipped, true);
+  } finally {
+    srv1.close();
+    srv2.close();
+  }
+});
+
+test('Python CLI entrypoint works via python3 -m sandip_web_migrator.cli', () => {
+  const res = spawnSync('python3', ['-m', 'sandip_web_migrator.cli', '--version'], {
+    cwd: REPO_ROOT,
+    encoding: 'utf8',
+  });
+  assert.equal(res.status, 0);
+  assert.match(res.stdout.trim(), /^\d+\.\d+\.\d+$/);
+});

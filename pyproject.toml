@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "Sandip-Web-Migrator"
+version = "0.1.0"
+description = "AI Agent Skill and MCP workflow for module-by-module legacy web application migrations with Playwright E2E verification and security auditing."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [
+  { name = "Sandip Mandal", email = "sandiptaibichara@gmail.com" }
+]
+keywords = ["ai-agent", "mcp", "migration", "playwright", "laravel", "nextjs", "php", "skill"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Software Development :: Code Generators",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/mrsandipmandal/Sandip-Web-Migrator"
+Repository = "https://github.com/mrsandipmandal/Sandip-Web-Migrator"
+Issues = "https://github.com/mrsandipmandal/Sandip-Web-Migrator/issues"
+
+[project.scripts]
+sandip-web-migrator = "sandip_web_migrator.cli:main"
+swm = "sandip_web_migrator.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["sandip_web_migrator*"]
+
+[tool.setuptools.package-data]
+sandip_web_migrator = [
+  "assets/SKILL.md",
+  "assets/mcp-config.json",
+  "assets/schemas/*",
+  "assets/templates/*",
+  "assets/references/*",
+]

@@ -2,6 +2,10 @@
 node_modules/
 vendor/
 .npm/
+dist/
+build/
+*.egg-info/
+sandip_web_migrator/assets/
 
 # Environment & secrets
 .env

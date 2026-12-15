@@ -13,6 +13,10 @@ const {
 } = require('../src/output');
 const { runSecurityAudit, generateSecurityReportMd } = require('../src/security');
 const { cmdStatus, cmdRepair } = require('../src/repair');
+const { runWaveCodegen } = require('../src/codegen');
+const { generateDatabaseVerificationArtifacts } = require('../src/db_engine');
+const { generateStranglerArtifacts } = require('../src/strangler');
+const { cmdDiffTest } = require('../src/diff_test');
 
 const PKG_ROOT = path.resolve(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8'));
@@ -38,6 +42,11 @@ Usage:
     --verify                                                 Re-verify without modifying code
     --rollback                                               Rollback to last_checkpoint_commit
   sandip-web-migrator status [--dir <path>]                  Show migration & repair status
+  sandip-web-migrator diff-test [options]                    Compare legacy vs target HTTP responses
+    --dir <path>                                             Migrated project directory (default: cwd)
+    --legacy-url <url>                                       Legacy server URL (default: http://localhost:8000)
+    --target-url <url>                                       Target server URL (default: http://localhost:8001)
+    --allow-mutations                                        Allow non-GET shadow requests (use with mocks only)
   sandip-web-migrator validate [file]                        Validate migration_state.json
   sandip-web-migrator doctor                                 Check local runtime prerequisites
   sandip-web-migrator --version                              Print version
@@ -121,6 +130,14 @@ function cmdMigrate(args) {
   fs.writeFileSync(path.join(outputDir, 'migration_state.json'), JSON.stringify(state, null, 2) + '\n', 'utf8');
   fs.writeFileSync(path.join(outputDir, 'MIGRATION_PLAN.md'), generateMigrationPlanMd(discovery, state), 'utf8');
   fs.writeFileSync(path.join(outputDir, 'README.md'), generateRunbookReadme(state), 'utf8');
+
+  // Wave codegen, DB integrity artifacts, and optional Strangler proxy config
+  runWaveCodegen(outputDir, state);
+  generateDatabaseVerificationArtifacts(outputDir, state);
+  if (strategy === 'strangler') {
+    generateStranglerArtifacts(outputDir, state);
+  }
+  fs.writeFileSync(path.join(outputDir, 'migration_state.json'), JSON.stringify(state, null, 2) + '\n', 'utf8');
 
   const audit = runSecurityAudit(outputDir);
   fs.writeFileSync(path.join(outputDir, 'SECURITY_REPORT.md'), generateSecurityReportMd(outputDir, audit), 'utf8');
@@ -239,6 +256,16 @@ if (!command || command === '--help' || command === '-h') {
   });
 } else if (command === 'status') {
   cmdStatus(getFlagValue(rest, '--dir'));
+} else if (command === 'diff-test') {
+  cmdDiffTest({
+    dir: getFlagValue(rest, '--dir'),
+    legacyUrl: getFlagValue(rest, '--legacy-url'),
+    targetUrl: getFlagValue(rest, '--target-url'),
+    allowMutations: rest.includes('--allow-mutations'),
+  }).catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
 } else if (command === 'validate') {
   cmdValidate(rest);
 } else if (command === 'doctor') {
