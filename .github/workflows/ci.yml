@@ -128,6 +128,43 @@ jobs:
           EOF
           node bin/cli.js validate /tmp/sample_state.json
 
+  pypi-build-test:
+    name: Build & Test PyPI Package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Stage assets and build wheel
+        run: |
+          mkdir -p sandip_web_migrator/assets
+          cp SKILL.md mcp-config.json package.json sandip_web_migrator/assets/
+          cp -r schemas templates references bin src sandip_web_migrator/assets/
+          python3 -m pip install --quiet build
+          python3 -m build
+
+      - name: Install built wheel in isolated venv and test swm CLI
+        run: |
+          python3 -m venv /tmp/swm-venv
+          /tmp/swm-venv/bin/pip install --quiet dist/*.whl
+          cd /tmp
+          /tmp/swm-venv/bin/swm --version
+          /tmp/swm-venv/bin/swm doctor
+          /tmp/swm-venv/bin/swm init --target /tmp/wheel-init
+          test -f /tmp/wheel-init/SKILL.md
+          test -f /tmp/wheel-init/mcp-config.json
+          /tmp/swm-venv/bin/swm migrate "$GITHUB_WORKSPACE/tests/fixtures/legacy-php-crud" --output /tmp/wheel-migrated
+          test -f /tmp/wheel-migrated/MIGRATION_REPORT.md
+          test -f /tmp/wheel-migrated/SECURITY_REPORT.md
+          /tmp/swm-venv/bin/swm repair --dir /tmp/wheel-migrated --verify
+
   php-lint:
     name: Lint Legacy PHP Fixture
     runs-on: ubuntu-latest
