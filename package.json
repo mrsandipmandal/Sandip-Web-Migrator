@@ -3,10 +3,12 @@
   "version": "0.1.0",
   "description": "AI Agent Skill and MCP workflow for module-by-module legacy web application migrations with Playwright E2E verification.",
   "bin": {
-    "sandip-web-migrator": "./bin/cli.js"
+    "sandip-web-migrator": "./bin/cli.js",
+    "swm": "./bin/cli.js"
   },
   "files": [
     "bin/",
+    "src/",
     "SKILL.md",
     "mcp-config.json",
     "schemas/",
@@ -16,7 +18,7 @@
     "LICENSE"
   ],
   "scripts": {
-    "test": "node bin/cli.js --version && node bin/cli.js --help && node bin/cli.js doctor"
+    "test": "node --test tests/cli.test.js"
   },
   "keywords": [
     "ai-agent",

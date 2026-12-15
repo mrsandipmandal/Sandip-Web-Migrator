@@ -4,6 +4,15 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { discoverProject } = require('../src/discovery');
+const {
+  resolveOutputDir,
+  generateRunbookReadme,
+  generateMigrationPlanMd,
+  generateMigrationReportMd,
+} = require('../src/output');
+const { runSecurityAudit, generateSecurityReportMd } = require('../src/security');
+const { cmdStatus, cmdRepair } = require('../src/repair');
 
 const PKG_ROOT = path.resolve(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8'));
@@ -15,12 +24,35 @@ function printHelp() {
   console.log(`sandip-web-migrator v${pkg.version}
 
 Usage:
-  sandip-web-migrator init [--target <dir>]   Install skill & MCP assets (default: ./.agents/skills/sandip-web-migrator)
-  sandip-web-migrator validate [file]       Validate migration_state.json against schema
-  sandip-web-migrator doctor                Check local runtime prerequisites (node, git, php, composer)
-  sandip-web-migrator --version             Print version
-  sandip-web-migrator --help                Show this help
+  sandip-web-migrator init [--target <dir>]                  Install skill & MCP assets
+  sandip-web-migrator migrate <source> [options]             Discover & initialize migration in a separate output dir
+    --output <dir>                                           Custom output path (default: <source>-migrated)
+    --target-stack <stack>                                   Target stack (default: laravel-13-react)
+    --strategy <hybrid|strangler>                            Migration strategy (default: hybrid)
+    --db-mode <schema-only|schema-and-data>                  Database mode (default: schema-only)
+  sandip-web-migrator repair [options]                       Verify, repair, or rollback a migration
+    --dir <path>                                             Migrated project directory (default: cwd)
+    --module <name>                                          Repair specific module
+    --failed-only                                            Repair only failed/blocked modules
+    --missing-only                                           Target only missing/pending modules
+    --verify                                                 Re-verify without modifying code
+    --rollback                                               Rollback to last_checkpoint_commit
+  sandip-web-migrator status [--dir <path>]                  Show migration & repair status
+  sandip-web-migrator validate [file]                        Validate migration_state.json
+  sandip-web-migrator doctor                                 Check local runtime prerequisites
+  sandip-web-migrator --version                              Print version
+  sandip-web-migrator --help                                 Show this help
 `);
+}
+
+function getFlagValue(args, flag) {
+  const idx = args.indexOf(flag);
+  if (idx === -1) return null;
+  if (!args[idx + 1] || args[idx + 1].startsWith('--')) {
+    console.error(`Error: ${flag} requires a value.`);
+    process.exit(1);
+  }
+  return args[idx + 1];
 }
 
 function copyRecursive(src, dest) {
@@ -37,15 +69,10 @@ function copyRecursive(src, dest) {
 }
 
 function cmdInit(args) {
-  let target = path.resolve(process.cwd(), '.agents', 'skills', 'sandip-web-migrator');
-  const idx = args.indexOf('--target');
-  if (idx !== -1) {
-    if (!args[idx + 1]) {
-      console.error('Error: --target requires a directory path.');
-      process.exit(1);
-    }
-    target = path.resolve(process.cwd(), args[idx + 1]);
-  }
+  const customTarget = getFlagValue(args, '--target');
+  const target = customTarget
+    ? path.resolve(process.cwd(), customTarget)
+    : path.resolve(process.cwd(), '.agents', 'skills', 'sandip-web-migrator');
 
   fs.mkdirSync(target, { recursive: true });
   for (const file of ASSET_FILES) {
@@ -57,6 +84,56 @@ function cmdInit(args) {
 
   console.log(`Installed sandip-web-migrator assets to: ${target}`);
   console.log('Next: merge mcp-config.json into your agent MCP config and set MIGRATOR_WORKSPACE & LEGACY_DB_DSN.');
+}
+
+function cmdMigrate(args) {
+  const sourceArg = args.find((a) => !a.startsWith('--'));
+  if (!sourceArg) {
+    console.error('Error: migrate requires a <source> directory.');
+    process.exit(1);
+  }
+
+  const customOutput = getFlagValue(args, '--output');
+  const targetStack = getFlagValue(args, '--target-stack') || 'laravel-13-react';
+  const strategy = getFlagValue(args, '--strategy') || 'hybrid';
+  const dbMode = getFlagValue(args, '--db-mode') || 'schema-only';
+
+  const discovery = discoverProject(sourceArg);
+  const outputDir = resolveOutputDir(sourceArg, customOutput);
+  fs.mkdirSync(outputDir, { recursive: true });
+
+  const state = {
+    project_name: discovery.project_name,
+    source_stack: discovery.source_stack,
+    target_stack: targetStack,
+    current_phase: 'discovery',
+    legacy_url: 'http://localhost:8000',
+    target_url: 'http://localhost:8001',
+    last_checkpoint_commit: '',
+    source_path: discovery.source_path,
+    output_path: outputDir,
+    strategy,
+    db_mode: dbMode,
+    traceability: discovery.traceability,
+    modules: discovery.modules,
+  };
+
+  fs.writeFileSync(path.join(outputDir, 'migration_state.json'), JSON.stringify(state, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(path.join(outputDir, 'MIGRATION_PLAN.md'), generateMigrationPlanMd(discovery, state), 'utf8');
+  fs.writeFileSync(path.join(outputDir, 'README.md'), generateRunbookReadme(state), 'utf8');
+
+  const audit = runSecurityAudit(outputDir);
+  fs.writeFileSync(path.join(outputDir, 'SECURITY_REPORT.md'), generateSecurityReportMd(outputDir, audit), 'utf8');
+  fs.writeFileSync(path.join(outputDir, 'MIGRATION_REPORT.md'), generateMigrationReportMd(state, audit), 'utf8');
+
+  console.log(JSON.stringify({
+    source_project_path: state.source_path,
+    migrated_project_path: state.output_path,
+    migration_status: state.current_phase,
+    total_modules: state.modules.length,
+    security_gate: audit.gate,
+    reports: ['MIGRATION_PLAN.md', 'MIGRATION_REPORT.md', 'SECURITY_REPORT.md', 'README.md'],
+  }, null, 2));
 }
 
 function cmdValidate(args) {
@@ -149,6 +226,19 @@ if (!command || command === '--help' || command === '-h') {
   console.log(pkg.version);
 } else if (command === 'init') {
   cmdInit(rest);
+} else if (command === 'migrate') {
+  cmdMigrate(rest);
+} else if (command === 'repair') {
+  cmdRepair({
+    dir: getFlagValue(rest, '--dir'),
+    module: getFlagValue(rest, '--module'),
+    failedOnly: rest.includes('--failed-only'),
+    missingOnly: rest.includes('--missing-only'),
+    verify: rest.includes('--verify'),
+    rollback: rest.includes('--rollback'),
+  });
+} else if (command === 'status') {
+  cmdStatus(getFlagValue(rest, '--dir'));
 } else if (command === 'validate') {
   cmdValidate(rest);
 } else if (command === 'doctor') {
