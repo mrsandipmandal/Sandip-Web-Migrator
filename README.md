@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/mrsandipmandal/Sandip-Web-Migrator/actions/workflows/ci.yml/badge.svg)](https://github.com/mrsandipmandal/Sandip-Web-Migrator/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/Sandip-Web-Migrator.svg)](https://pypi.org/project/Sandip-Web-Migrator/)
+[![npm](https://img.shields.io/npm/v/sandip-web-migrator.svg)](https://www.npmjs.com/package/sandip-web-migrator)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
@@ -101,46 +102,128 @@ Sandip-Web-Migrator/
 
 ---
 
-## Quick Start
+## How to Use (Step-by-Step)
 
-### 1. Install via PyPI (Recommended)
+### 1. Install (`PyPI` or `npm`)
+
+Choose **either** Python (PyPI) **or** Node.js (npm):
 
 ```bash
+# Option A: Python / PyPI (Zero external dependencies, includes native swm mcp)
 pip install Sandip-Web-Migrator
+
+# Option B: Node.js / npm
+npm install -g sandip-web-migrator
+# or run without installing:
+npx sandip-web-migrator --help
 ```
 
-Initialize agent assets or run commands directly:
+### 2. Step-by-Step Migration Walkthrough
+
+#### Step 1 — Check your environment (`swm doctor`)
+Verify that `python3`, `git`, `php`, `composer`, `node`, etc. are installed:
+```bash
+swm doctor
+```
+
+#### Step 2 — Install AI Skill & MCP config into your project (`swm init`)
+*(Optional — use this when running with an AI coding agent like Antigravity, Claude Code, or Cursor)*
+```bash
+cd /path/to/your/workspace
+swm init
+```
+This copies `SKILL.md`, `mcp-config.json`, schemas, and conversion guides into `.agents/skills/sandip-web-migrator/`.
+
+#### Step 3 — Start a non-destructive migration (`swm migrate`)
+Your original legacy folder is **never modified**. By default, `swm` creates `<source>-migrated/` next to it (or use `--output <custom-path>`):
 
 ```bash
-swm init
-swm doctor
-swm migrate /path/to/legacy-app --target-stack laravel-13-react --ui bootstrap
-swm migrate /path/to/legacy-app --ui tailwind --db-mode schema-and-data
-swm migrate /path/to/legacy-app --ui custom --template-dir /path/to/custom-theme
-swm apply-ui --dir /path/to/legacy-app-migrated --ui tailwind
-swm parity-audit --source /path/to/legacy-app --dir /path/to/legacy-app-migrated
-swm runtime-check --dir /path/to/legacy-app-migrated
-swm repair --dir /path/to/legacy-app-migrated --verify
+# Default Bootstrap 5 UI + Laravel 13
+swm migrate /var/www/html/my-php-app --target-stack laravel-13-react --ui bootstrap
+
+# Tailwind CSS UI + Database schema & data import checklist
+swm migrate /var/www/html/my-php-app --ui tailwind --db-mode schema-and-data
+
+# Custom HTML/CSS/Blade theme from your own folder
+swm migrate /var/www/html/my-php-app --ui custom --template-dir /path/to/my-html-theme
 ```
 
-### 2. Configure MCP Servers
+#### Step 4 — Switch UI template anytime (`swm apply-ui`)
+Want to switch from Bootstrap to Tailwind or your custom theme after scaffolding?
+```bash
+swm apply-ui --dir /var/www/html/my-php-app-migrated --ui tailwind
+# or custom template:
+swm apply-ui --dir /var/www/html/my-php-app-migrated --ui custom --template-dir /path/to/my-html-theme
+```
 
-Merge [`mcp-config.json`](mcp-config.json) into your agent's MCP configuration (`swm mcp` runs natively in Python):
+#### Step 5 — Verify SQL, Feature & Runtime Parity (`parity-audit`, `runtime-check`, `repair --verify`)
+```bash
+# 1. Verify legacy SQL LIMIT 1, FIND_IN_SET, Edit/Print/Export routes & dynamic sidebar
+swm parity-audit --source /var/www/html/my-php-app --dir /var/www/html/my-php-app-migrated
+
+# 2. Check PHP PDO drivers vs phpunit.xml, .gitignore & secret file permissions
+swm runtime-check --dir /var/www/html/my-php-app-migrated
+
+# 3. Run full tests + security audit + parity check (without editing code)
+swm repair --dir /var/www/html/my-php-app-migrated --verify
+
+# 4. View completeness score (%) and module status
+swm status --dir /var/www/html/my-php-app-migrated
+```
+
+---
+
+## Complete CLI Reference
+
+| Command | Purpose & Flags |
+| :--- | :--- |
+| `swm doctor` | Checks installed tools (`python3`, `git`, `php`, `composer`, `node`, `npx`). |
+| `swm init [--target <dir>]` | Copies `SKILL.md`, `mcp-config.json`, `schemas/`, `templates/`, and `references/` into `.agents/skills/sandip-web-migrator/` (or custom `--target`). |
+| `swm migrate <source> [options]` | Scans `<source>` non-destructively, creates `MIGRATION_MEMORY.json`, `MIGRATION_PLAN.md`, `SECURITY_REPORT.md`, `README.md`, and scaffolds the target in `<source>-migrated/`.<br>**Flags:** `--output <dir>`, `--target-stack <stack>`, `--ui <bootstrap\|tailwind\|custom\|legacy-parity>`, `--template-dir <path>`, `--strategy <hybrid\|strangler>`, `--db-mode <schema-only\|schema-and-data>`. |
+| `swm apply-ui --dir <target> --ui <theme>` | Installs or switches UI theme (`bootstrap`, `tailwind`, `custom --template-dir <path>`, `legacy-parity`) in `<target>`. |
+| `swm parity-audit --source <src> --dir <target>` | Compares legacy `<src>` vs `<target>` for `LIMIT 1` (`->first()`), `FIND_IN_SET`, Edit/Print/Export companion coverage, and `main_menu` parity; writes `PARITY_AUDIT_REPORT.md`. |
+| `swm runtime-check --dir <target>` | Checks PHP PDO extensions vs `phpunit.xml`, `.gitignore` protection for `.env`/Drive credentials, and `0600` file permissions. |
+| `swm diff-test --dir <target>` | Compares live HTTP status, normalized HTML, and table row counts between `--legacy-url` (default `http://localhost:8000`) and `--target-url` (default `http://localhost:8001`). Supports `--legacy-cookie`, `--target-cookie`, `--allow-mutations`. |
+| `swm repair --dir <target> [options]` | Runs tests, security audit, parity & runtime checks, or queues bounded (`<= 5` retries) repairs.<br>**Flags:** `--verify` (check only), `--module <name>`, `--failed-only`, `--missing-only`, `--rollback` (revert to `last_checkpoint_commit`). |
+| `swm status --dir <target>` | Prints completeness score (`%`), current phase, and status of each module. |
+| `swm validate [file]` | Validates `migration_state.json` against `schemas/migration_state.schema.json`. |
+| `swm mcp` | Starts the built-in zero-dependency Python stdio MCP server. |
+
+---
+
+## Using with AI Agents (MCP Server)
+
+Add `sandip-web-migrator` (`swm mcp`) to your AI client's MCP configuration (e.g., Antigravity, Claude Code, Cursor):
+
+```json
+{
+  "mcpServers": {
+    "sandip-web-migrator": {
+      "command": "swm",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Or merge [`mcp-config.json`](mcp-config.json) for full `filesystem` + `shell` + `database` + `playwright` support:
 
 ```bash
 export MIGRATOR_WORKSPACE="/path/to/your/legacy-project"
 export LEGACY_DB_DSN="mysql://user:password@127.0.0.1:3306/legacy_db"
 ```
 
-| MCP Server | Package / Command | Purpose |
-| :--- | :--- | :--- |
-| `sandip-web-migrator` | `swm mcp` | Built-in Python stdio MCP server (`swm_discover`, `swm_migrate`, `swm_memory`, `swm_apply_ui_template`, `swm_parity_audit`, `swm_runtime_check`, `swm_repair`, `swm_status`) |
-| `filesystem` | `@modelcontextprotocol/server-filesystem` | Read legacy files, scaffold target app, update state files |
-| `shell` | `mcp-shell-server` | Run `php`, `composer`, `git`, and local dev servers |
-| `database` | `@bytebase/dbhub` | Read-only inspection of legacy tables, foreign keys, and sample data |
-| `playwright` | `@playwright/mcp@latest` | Execute E2E specs, capture DOM snapshots, console & network logs |
+| MCP Tool / Server | Purpose |
+| :--- | :--- |
+| `swm_discover` / `swm_migrate` | Extract `MIGRATION_MEMORY.json` contracts and scaffold target directory with chosen UI theme |
+| `swm_memory` / `swm_apply_ui_template` | Read/verify micro-contracts (`stat=0`, `LIMIT 1`, `mpass`) or switch Bootstrap/Tailwind/Custom UI |
+| `swm_parity_audit` / `swm_runtime_check` | Verify SQL/Edit/Print/Export parity and PHP PDO / `.gitignore` readiness |
+| `swm_repair` / `swm_status` | Verify gates, run bounded 5-retry repairs/rollbacks, and inspect completion score |
+| `filesystem` / `shell` / `database` / `playwright` | Optional companion MCPs for file editing, artisan/git commands, read-only SQL inspection, and browser E2E |
 
-### 3. Five-Phase Workflow
+---
+
+### Five-Phase Migration Workflow
 
 1. **Phase 1 — Discovery & `MIGRATION_MEMORY.json`:** Scans source code & DB schema, extracts SQL/auth/asset/UI contracts into `MIGRATION_MEMORY.json`, and builds `MIGRATION_PLAN.md`.
 2. **Phase 2 — Baseline E2E Generation:** Generates Playwright E2E specs (`tests/e2e/*.spec.ts`) against the legacy application.
