@@ -110,7 +110,9 @@ Choose **either** Python (PyPI) **or** Node.js (npm):
 
 ```bash
 # Option A: Python / PyPI (Zero external dependencies, includes native swm mcp)
-pip install Sandip-Web-Migrator
+pipx install Sandip-Web-Migrator   # Recommended on Ubuntu/Debian (PEP 668)
+# OR inside a virtual environment:
+# python3 -m venv ~/.swm-venv && ~/.swm-venv/bin/pip install Sandip-Web-Migrator
 
 # Option B: Node.js / npm
 npm install -g sandip-web-migrator
@@ -126,13 +128,17 @@ Verify that `python3`, `git`, `php`, `composer`, `node`, etc. are installed:
 swm doctor
 ```
 
-#### Step 2 — Install AI Skill & MCP config into your project (`swm init`)
-*(Optional — use this when running with an AI coding agent like Antigravity, Claude Code, or Cursor)*
+#### Step 2 — One-Command IDE / MCP & `/swm` Slash Command Setup (`swm init --ide`)
+Automatically configures the skill, MCP server, and `/swm` command in your AI coding tool:
 ```bash
-cd /path/to/your/workspace
-swm init
+swm init --ide opencode      # OpenCode (~/.config/opencode/opencode.json + commands/swm.md + skill)
+swm init --ide antigravity   # Antigravity (~/.gemini/antigravity/mcp_config.json + skill)
+swm init --ide cursor        # Cursor (~/.cursor/mcp.json + skill)
+swm init --ide claude        # Claude Desktop/Code + /swm command
+swm init --ide vscode        # VS Code (.vscode/mcp.json)
+swm init --ide all           # Auto-detect and configure all installed IDEs
 ```
-This copies `SKILL.md`, `mcp-config.json`, schemas, and conversion guides into `.agents/skills/sandip-web-migrator/`.
+*(Or run `swm init` with no flags to copy skill assets only into `.agents/skills/sandip-web-migrator/`.)*
 
 #### Step 3 — Start a non-destructive migration (`swm migrate`)
 Your original legacy folder is **never modified**. By default, `swm` creates `<source>-migrated/` next to it (or use `--output <custom-path>`):

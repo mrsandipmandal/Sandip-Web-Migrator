@@ -1,6 +1,6 @@
 {
   "name": "sandip-web-migrator",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "AI Agent Skill and MCP workflow for module-by-module legacy web application migrations with Playwright E2E verification.",
   "bin": {
     "sandip-web-migrator": "./bin/cli.js",
@@ -9,6 +9,7 @@
   "files": [
     "bin/",
     "src/",
+    "sandip_web_migrator/",
     "SKILL.md",
     "mcp-config.json",
     "schemas/",

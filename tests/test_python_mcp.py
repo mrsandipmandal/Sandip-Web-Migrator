@@ -10,6 +10,7 @@ import unittest
 from pathlib import Path
 
 from sandip_web_migrator.engine import apply_ui_template, audit_target_parity, discover_micro_signals, inspect_runtime_readiness
+from sandip_web_migrator.ide_setup import setup_ide_integrations
 from sandip_web_migrator.mcp_server import handle_jsonrpc_request
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -72,6 +73,22 @@ class PythonMigratorTest(unittest.TestCase):
         lines = [json.loads(line) for line in res.stdout.strip().splitlines() if line.strip()]
         self.assertEqual(len(lines), 3)
         self.assertEqual(lines[2]["result"]["isError"], False)
+
+    def test_ide_setup_opencode_and_all_preserves_existing_mcps(self) -> None:
+        with tempfile.TemporaryDirectory() as home_tmp:
+            home = Path(home_tmp)
+            oc_dir = home / ".config" / "opencode"
+            oc_dir.mkdir(parents=True)
+            (oc_dir / "opencode.json").write_text(json.dumps({"mcp": {"ree": {"type": "local", "command": ["ree", "mcp"]}}}), encoding="utf-8")
+
+            actions = setup_ide_integrations("opencode", REPO_ROOT, home_dir=home, cwd=home)
+            self.assertTrue(any("opencode.json" in a for a in actions))
+            self.assertTrue((oc_dir / "commands" / "swm.md").is_file())
+            self.assertTrue((home / ".opencode" / "skills" / "sandip-web-migrator").is_symlink())
+            cfg = json.loads((oc_dir / "opencode.json").read_text(encoding="utf-8"))
+            self.assertIn("ree", cfg["mcp"])
+            self.assertIn("sandip-web-migrator", cfg["mcp"])
+            self.assertEqual(cfg["mcp"]["sandip-web-migrator"]["enabled"], True)
 
 
 if __name__ == "__main__":

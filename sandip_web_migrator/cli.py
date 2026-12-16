@@ -11,6 +11,7 @@ from pathlib import Path
 
 from . import __version__
 from .engine import apply_ui_template, audit_target_parity, discover_micro_signals, inspect_runtime_readiness
+from .ide_setup import install_skill_assets, setup_ide_integrations
 from .mcp_server import serve_stdio
 
 PACKAGE_DIR = Path(__file__).resolve().parent
@@ -35,6 +36,19 @@ def _find_node_cli() -> Path | None:
 
 
 def cmd_init(args: list[str]) -> int:
+    assets_root = _resolve_assets_root()
+    if "--ide" in args:
+        idx = args.index("--ide")
+        if idx + 1 >= len(args):
+            print("Error: --ide requires one of: opencode, antigravity, cursor, claude, vscode, all.", file=sys.stderr)
+            return 1
+        ide = args[idx + 1]
+        actions = setup_ide_integrations(ide, assets_root)
+        for act in actions:
+            print(f"[OK] {act}")
+        print(f"Restart {ide} to load the sandip-web-migrator MCP & /swm command.")
+        return 0
+
     target = Path.cwd() / ".agents" / "skills" / "sandip-web-migrator"
     if "--target" in args:
         idx = args.index("--target")
@@ -43,19 +57,9 @@ def cmd_init(args: list[str]) -> int:
             return 1
         target = Path(args[idx + 1]).resolve()
 
-    assets_root = _resolve_assets_root()
-    target.mkdir(parents=True, exist_ok=True)
-    for fname in ("SKILL.md", "mcp-config.json"):
-        src = assets_root / fname
-        if src.is_file():
-            shutil.copy2(src, target / fname)
-    for dname in ("schemas", "templates", "references"):
-        src_dir = assets_root / dname
-        if src_dir.is_dir():
-            shutil.copytree(src_dir, target / dname, dirs_exist_ok=True)
-
+    install_skill_assets(assets_root, target)
     print(f"Installed sandip-web-migrator assets to: {target}")
-    print("Next: merge mcp-config.json into your agent MCP config and set MIGRATOR_WORKSPACE & LEGACY_DB_DSN.")
+    print("Tip: run `swm init --ide all` (or opencode/cursor/claude/antigravity/vscode) to auto-configure MCP & /swm command.")
     return 0
 
 

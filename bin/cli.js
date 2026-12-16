@@ -87,6 +87,16 @@ function copyRecursive(src, dest) {
 }
 
 function cmdInit(args) {
+  const ideTarget = getFlagValue(args, '--ide');
+  if (ideTarget) {
+    const pyRes = spawnSync('python3', ['-m', 'sandip_web_migrator.cli', 'init', '--ide', ideTarget], {
+      cwd: PKG_ROOT,
+      env: { ...process.env, PYTHONPATH: PKG_ROOT },
+      stdio: 'inherit',
+    });
+    process.exit(pyRes.status ?? 1);
+  }
+
   const customTarget = getFlagValue(args, '--target');
   const target = customTarget
     ? path.resolve(process.cwd(), customTarget)
@@ -315,6 +325,12 @@ if (!command || command === '--help' || command === '-h') {
   fs.writeFileSync(reportPath, generateParityAuditReportMd(source, dir, audit), 'utf8');
   console.log(JSON.stringify({ parity_score: audit.score, passed: audit.passed, report: reportPath, checks: audit.checks }, null, 2));
   if (!audit.passed) process.exit(1);
+} else if (command === 'mcp') {
+  const pyRes = spawnSync('python3', ['-m', 'sandip_web_migrator.mcp_server'], {
+    env: { ...process.env, PYTHONPATH: PKG_ROOT },
+    stdio: 'inherit',
+  });
+  process.exit(pyRes.status ?? 1);
 } else if (command === 'validate') {
   cmdValidate(rest);
 } else if (command === 'doctor') {

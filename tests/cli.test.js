@@ -257,3 +257,14 @@ test('db_engine resolves custom PKs like sl cleanly without assuming id', () => 
     fs.rmSync(tmpOut, { recursive: true, force: true });
   }
 });
+
+test('Node CLI forwards mcp command to Python stdio MCP server', () => {
+  const res = spawnSync('node', [CLI, 'mcp'], {
+    cwd: REPO_ROOT,
+    input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: {} }) + '\n',
+    encoding: 'utf8',
+  });
+  assert.equal(res.status, 0, res.stderr);
+  const parsed = JSON.parse(res.stdout.trim());
+  assert.equal(parsed.result.serverInfo.name, 'sandip-web-migrator');
+});
