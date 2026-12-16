@@ -12,6 +12,9 @@ jobs:
   npm-publish:
     name: Build & Publish to npm
     runs-on: ubuntu-latest
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/sandip-web-migrator
     steps:
       - uses: actions/checkout@v4
 
