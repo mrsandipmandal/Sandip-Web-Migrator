@@ -1,5 +1,10 @@
 {
   "mcpServers": {
+    "sandip-web-migrator": {
+      "command": "swm",
+      "args": ["mcp"],
+      "description": "First-party MCP server exposing swm_discover, swm_migrate, swm_memory, swm_apply_ui_template, swm_parity_audit, swm_runtime_check, swm_repair, and swm_status."
+    },
     "filesystem": {
       "command": "npx",
       "args": [

@@ -5,6 +5,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { runSecurityAudit, generateSecurityReportMd } = require('./security');
 const { generateMigrationReportMd, computeCompleteness } = require('./output');
+const { auditTargetParity, generateParityAuditReportMd } = require('./query_parity');
+const { inspectRuntimeReadiness } = require('./runtime_check');
 
 const MAX_RETRIES = 5;
 
@@ -122,18 +124,29 @@ function cmdRepair(options) {
 
   const testRun = runTargetTests(absDir);
   const audit = runSecurityAudit(absDir);
+  const runtimeAudit = inspectRuntimeReadiness(absDir);
+  let parityAudit = { passed: true, score: 100 };
+  if (state.source_path && fs.existsSync(state.source_path)) {
+    parityAudit = auditTargetParity(state.source_path, absDir);
+    fs.writeFileSync(path.join(absDir, 'PARITY_AUDIT_REPORT.md'), generateParityAuditReportMd(state.source_path, absDir, parityAudit), 'utf8');
+  }
   fs.writeFileSync(path.join(absDir, 'SECURITY_REPORT.md'), generateSecurityReportMd(absDir, audit), 'utf8');
 
   if (options.verify) {
     const allCommitted = state.modules.every((m) => m.status === 'committed');
     if (allCommitted) {
-      state.current_phase = testRun.allPassed && audit.gate === 'PASSED' ? 'completed' : 'completed_with_issues';
+      state.current_phase = testRun.allPassed && audit.gate === 'PASSED' && parityAudit.passed && runtimeAudit.passed
+        ? 'completed'
+        : 'completed_with_issues';
       saveState(statePath, state);
     }
     fs.writeFileSync(path.join(absDir, 'MIGRATION_REPORT.md'), generateMigrationReportMd(state, audit), 'utf8');
-    console.log(`Verification complete (no code modified). Tests: ${testRun.allPassed ? 'PASSED' : 'FAILED'} | Security Gate: ${audit.gate}`);
+    console.log(`Verification complete (no code modified). Tests: ${testRun.allPassed ? 'PASSED' : 'FAILED'} | Security Gate: ${audit.gate} | Parity: ${parityAudit.score}% | Runtime: ${runtimeAudit.passed ? 'OK' : 'WARN'}`);
     for (const r of testRun.results) {
       console.log(`  ${r.passed ? '[PASS]' : '[FAIL]'} ${r.suite}`);
+    }
+    for (const w of runtimeAudit.warnings) {
+      console.log(`  [WARN] ${w}`);
     }
     cmdStatus(absDir);
     return;

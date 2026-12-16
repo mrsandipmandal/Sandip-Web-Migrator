@@ -10,6 +10,8 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .engine import apply_ui_template, audit_target_parity, discover_micro_signals, inspect_runtime_readiness
+from .mcp_server import serve_stdio
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = PACKAGE_DIR.parent
@@ -100,15 +102,17 @@ def cmd_validate(args: list[str]) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args[0] in ("--help", "-h"):
-        print(f"sandip-web-migrator v{__version__} (PyPI CLI)")
-        print("Commands: init, migrate, repair, status, diff-test, parity-audit, validate, doctor, --version")
+        print(f"sandip-web-migrator v{__version__} (PyPI CLI & MCP)")
+        print("Commands: mcp, init, migrate, apply-ui, parity-audit, runtime-check, repair, status, diff-test, validate, doctor, --version")
         return 0
     if args[0] in ("--version", "-v"):
         print(__version__)
         return 0
+    if args[0] == "mcp":
+        return serve_stdio()
 
     node_cli = _find_node_cli()
-    if node_cli is not None:
+    if node_cli is not None and args[0] not in ("init", "doctor", "validate"):
         res = subprocess.run(["node", str(node_cli), *args], check=False)
         return res.returncode
 
@@ -119,6 +123,32 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_doctor()
     if cmd == "validate":
         return cmd_validate(rest)
+    if cmd == "discover":
+        if not rest:
+            print("Error: discover requires <source>", file=sys.stderr)
+            return 1
+        print(json.dumps(discover_micro_signals(rest[0]), indent=2))
+        return 0
+    if cmd == "parity-audit":
+        src = rest[rest.index("--source") + 1] if "--source" in rest else ""
+        tgt = rest[rest.index("--dir") + 1] if "--dir" in rest else "."
+        if not src:
+            print("Error: --source required", file=sys.stderr)
+            return 1
+        res_audit = audit_target_parity(src, tgt)
+        print(json.dumps(res_audit, indent=2))
+        return 0 if res_audit["passed"] else 1
+    if cmd == "runtime-check":
+        tgt = rest[rest.index("--dir") + 1] if "--dir" in rest else "."
+        res_rt = inspect_runtime_readiness(tgt)
+        print(json.dumps(res_rt, indent=2))
+        return 0 if res_rt["passed"] else 1
+    if cmd == "apply-ui":
+        tgt = rest[rest.index("--dir") + 1] if "--dir" in rest else "."
+        theme = rest[rest.index("--ui") + 1] if "--ui" in rest else "bootstrap"
+        tpl = rest[rest.index("--template-dir") + 1] if "--template-dir" in rest else None
+        print(json.dumps(apply_ui_template(tgt, _resolve_assets_root(), theme, tpl), indent=2))
+        return 0
 
     print(f"Command '{cmd}' requires Node.js runtime or repo CLI (bin/cli.js).", file=sys.stderr)
     return 1

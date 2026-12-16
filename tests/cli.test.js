@@ -215,8 +215,45 @@ test('parity-audit detects SQL LIMIT 1 / Edit / Print gaps and passes when parit
     const passJson = JSON.parse(passRes.stdout);
     assert.equal(passJson.passed, true);
     assert.equal(passJson.parity_score, 100);
+    // Verify UI themes and MIGRATION_MEMORY.json
+    const twOut = fs.mkdtempSync(path.join(os.tmpdir(), 'swm-tw-'));
+    try {
+      const twRes = runCli(['migrate', FIXTURE, '--output', twOut, '--ui', 'tailwind', '--db-mode', 'schema-and-data']);
+      assert.equal(twRes.status, 0, twRes.stderr);
+      const layoutTw = fs.readFileSync(path.join(twOut, 'resources', 'views', 'layouts', 'app.blade.php'), 'utf8');
+      assert.match(layoutTw, /tailwindcss/);
+      assert.ok(fs.existsSync(path.join(twOut, 'MIGRATION_MEMORY.json')));
+      assert.ok(fs.existsSync(path.join(twOut, 'database', 'DATA_IMPORT_CHECKLIST.md')));
+
+      const custDir = path.join(REPO_ROOT, 'tests', 'fixtures', 'custom-html-theme');
+      const appUiRes = runCli(['apply-ui', '--dir', twOut, '--ui', 'custom', '--template-dir', custDir]);
+      assert.equal(appUiRes.status, 0, appUiRes.stderr);
+      const layoutCust = fs.readFileSync(path.join(twOut, 'resources', 'views', 'layouts', 'app.blade.php'), 'utf8');
+      assert.match(layoutCust, /vendor\/custom-theme\/css\/custom\.css/);
+    } finally {
+      fs.rmSync(twOut, { recursive: true, force: true });
+    }
   } finally {
     fs.rmSync(srcDir, { recursive: true, force: true });
     fs.rmSync(tgtDir, { recursive: true, force: true });
+  }
+});
+
+test('db_engine resolves custom PKs like sl cleanly without assuming id', () => {
+  const { generateDatabaseVerificationArtifacts } = require('../src/db_engine');
+  const tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'swm-db-'));
+  try {
+    const state = {
+      project_name: 'custom-pk-demo',
+      db_mode: 'schema-and-data',
+      modules: [{ name: 'users', db_tables: ['main_signup', 'log_entries'] }],
+    };
+    const res = generateDatabaseVerificationArtifacts(tmpOut, state, { main_signup: 'sl' });
+    const sql = fs.readFileSync(res.checksumSqlPath, 'utf8');
+    assert.match(sql, /CONCAT_WS\('\|', `sl`\)/);
+    assert.match(sql, /FROM `log_entries`/);
+    assert.ok(fs.existsSync(res.dataImporterChecklistPath));
+  } finally {
+    fs.rmSync(tmpOut, { recursive: true, force: true });
   }
 });

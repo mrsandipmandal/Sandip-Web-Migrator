@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "Sandip-Web-Migrator"
-version = "0.1.0"
+version = "0.2.0"
 description = "AI Agent Skill and MCP workflow for module-by-module legacy web application migrations with Playwright E2E verification and security auditing."
 readme = "README.md"
 license = "MIT"
@@ -43,6 +43,7 @@ sandip_web_migrator = [
   "assets/package.json",
   "assets/schemas/*",
   "assets/templates/*",
+  "assets/templates/ui/*/*",
   "assets/references/*",
   "assets/bin/*",
   "assets/src/*",

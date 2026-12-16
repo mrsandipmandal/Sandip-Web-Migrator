@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sandip-web-migrator.dev/schemas/migration_memory.schema.json",
+  "title": "Sandip Web Migrator Micro-Detail Contract Memory",
+  "description": "Persistent micro-detail ledger preserving legacy SQL rules, status inversions, auth checks, assets, formulas, and UI parity contracts.",
+  "type": "object",
+  "required": [
+    "project_name",
+    "generated_at",
+    "ui_preferences",
+    "status_conventions",
+    "auth_and_portals",
+    "sql_contracts",
+    "integrations_and_assets",
+    "formulas_and_generators",
+    "runtime_hints",
+    "checklist"
+  ],
+  "properties": {
+    "project_name": { "type": "string" },
+    "generated_at": { "type": "string" },
+    "ui_preferences": { "type": "object" },
+    "status_conventions": { "type": "array", "items": { "type": "object" } },
+    "auth_and_portals": { "type": "object" },
+    "sql_contracts": { "type": "array", "items": { "type": "object" } },
+    "integrations_and_assets": { "type": "object" },
+    "formulas_and_generators": { "type": "array", "items": { "type": "object" } },
+    "runtime_hints": { "type": "object" },
+    "checklist": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "category", "rule", "verified"],
+        "properties": {
+          "id": { "type": "string" },
+          "category": { "type": "string" },
+          "rule": { "type": "string" },
+          "source_hint": { "type": "string" },
+          "verified": { "type": "boolean" }
+        }
+      }
+    }
+  }
+}

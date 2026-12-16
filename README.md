@@ -83,7 +83,11 @@ Then initialize the skill and MCP assets in your project, or run migration comma
 ```bash
 swm init
 swm doctor
-swm migrate /path/to/legacy-app --target-stack laravel-13-react
+swm migrate /path/to/legacy-app --target-stack laravel-13-react --ui bootstrap
+swm migrate /path/to/legacy-app --ui tailwind
+swm migrate /path/to/legacy-app --ui custom --template-dir /path/to/my-theme
+swm parity-audit --source /path/to/legacy-app --dir /path/to/legacy-app-migrated
+swm runtime-check --dir /path/to/legacy-app-migrated
 swm repair --dir /path/to/legacy-app-migrated --verify
 ```
 
@@ -102,10 +106,11 @@ export MIGRATOR_WORKSPACE="/path/to/your/legacy-project"
 export LEGACY_DB_DSN="mysql://user:password@127.0.0.1:3306/legacy_db"
 ```
 
-| MCP Server | Package | Purpose |
+| MCP Server | Package / Command | Purpose |
 | :--- | :--- | :--- |
+| `sandip-web-migrator` | `swm mcp` | Built-in Python stdio MCP server (`swm_discover`, `swm_migrate`, `swm_memory`, `swm_apply_ui_template`, `swm_parity_audit`, `swm_runtime_check`, `swm_repair`, `swm_status`) |
 | `filesystem` | `@modelcontextprotocol/server-filesystem` | Read legacy files, scaffold target app, update `migration_state.json` |
-| `shell` | `mcp-shell-server` | Run `php`, `composer`, `npm`, `npx`, `git`, and local dev servers |
+| `shell` | `mcp-shell-server` | Run `php`, `composer`, `git`, and local dev servers |
 | `database` | `@bytebase/dbhub` | Read-only inspection of legacy tables, foreign keys, and sample data |
 | `playwright` | `@playwright/mcp@latest` | Execute E2E specs, capture DOM snapshots, console & network logs |
 

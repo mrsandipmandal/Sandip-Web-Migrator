@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { applyUiThemeToLaravel } = require('./ui_themes');
 
 function writeIfMissingOrUpdate(filePath, content) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
@@ -146,6 +147,12 @@ Route::middleware('auth')->group(function () {
 `
   );
   generated.push({ module: 'core-crud', file: routesPath });
+
+  // Apply selectable UI Theme (bootstrap | tailwind | custom | legacy-parity)
+  const uiFiles = applyUiThemeToLaravel(outputDir, state);
+  for (const uf of uiFiles) {
+    generated.push({ module: 'core-crud', file: uf });
+  }
 
   return generated;
 }

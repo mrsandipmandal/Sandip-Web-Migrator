@@ -20,11 +20,13 @@ Execute every migration into a **separate output directory** (`<source>-migrated
 
 ## Phase 1: Discovery & Blueprinting
 
-1. Scan the legacy codebase and inspect the database schema (read-only via Database MCP or SQL inspection).
-2. Build the dependency graph and **Feature Traceability Matrix**, and generate `MIGRATION_PLAN.md` using `templates/MIGRATION_PLAN.template.md`.
+1. Scan the legacy codebase and inspect the database schema (read-only via Database MCP, `swm_discover`, or SQL inspection).
+2. Extract micro-details (`MIGRATION_MEMORY.json` conforming to `schemas/migration_memory.schema.json`): SQL `LIMIT 1` / `ORDER BY` / `FIND_IN_SET`, `stat=0` active polarity, `md5`/`mpass`/Captcha, sharded `YYYY` tables, Tax/TDS formulas, Drive/local assets, and companion (`_edit`, `_print`, `_xl`) pages.
+3. Build the dependency graph and **Feature Traceability Matrix**, and generate `MIGRATION_PLAN.md` using `templates/MIGRATION_PLAN.template.md`.
+   - Confirm UI template selection (`--ui bootstrap | tailwind | custom --template-dir <path> | legacy-parity`).
    - Flag critical-path risks (payment gateways, cron jobs, stored procedures/triggers, weak MD5/SHA1 auth, destructive schema changes) for human approval.
-3. Initialize `migration_state.json` in the **output directory** with `current_phase: "discovery"`, `modules` set to `status: "pending"` and `retry_count: 0`.
-4. **Hard Constraint:** Do **not** write target code before confirming `MIGRATION_PLAN.md` (unless running in autonomous mode).
+4. Initialize `migration_state.json` (and `MIGRATION_MEMORY.json`) in the **output directory** with `current_phase: "discovery"`, `modules` set to `status: "pending"` and `retry_count: 0`.
+5. **Hard Constraint:** Do **not** write target code before confirming `MIGRATION_PLAN.md` (unless running in autonomous mode).
 
 ---
 
@@ -42,7 +44,7 @@ Execute every migration into a **separate output directory** (`<source>-migrated
 
 1. Update `current_phase` in `migration_state.json` to `"migrating"`.
 2. Select the lowest-`priority` module with `status: "pending"` (or resume `"in_progress"`).
-3. Load the matching framework guide from `references/` (e.g., `references/php-to-laravel.md` or `references/php-to-nextjs.md`).
+3. Load `MIGRATION_MEMORY.json` and the matching framework guide from `references/` (e.g., `references/php-to-laravel.md` or `references/php-to-nextjs.md`), and ensure the chosen `ui_theme` (`bootstrap`, `tailwind`, `custom`, or `legacy-parity`) is applied consistently.
 4. Set the active module's `status` to `"in_progress"` and generate migrations, models, controllers, routes, validation, and views **only for the active module** inside the output directory.
    - For large apps, parallel agents may work only on independent dependency branches via isolated Git worktrees (`strangler/worktrees.sh`) with strict file ownership.
 

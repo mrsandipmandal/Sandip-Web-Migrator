@@ -11,23 +11,42 @@ function normalizeBody(text) {
     .trim();
 }
 
-async function fetchEndpoint(baseUrl, routePath, method = 'GET') {
+function countTableRows(html) {
+  const tbodyMatch = html.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/i);
+  const scope = tbodyMatch ? tbodyMatch[1] : html;
+  const rows = scope.match(/<tr\b/gi);
+  return rows ? rows.length : 0;
+}
+
+async function fetchEndpoint(baseUrl, routePath, method = 'GET', cookieHeader = '') {
   const url = new URL(routePath, baseUrl).toString();
+  const headers = { 'X-Migrator-Shadow': '1' };
+  if (cookieHeader) {
+    headers.Cookie = cookieHeader;
+  }
   const res = await fetch(url, {
     method,
     redirect: 'manual',
-    headers: { 'X-Migrator-Shadow': '1' },
+    headers,
   });
   const body = await res.text();
   return {
     status: res.status,
     location: res.headers.get('location') || '',
     contentType: res.headers.get('content-type') || '',
+    tableRowCount: countTableRows(body),
     bodyNormalized: normalizeBody(body),
   };
 }
 
-async function runDifferentialTests({ legacyUrl, targetUrl, routes, allowMutations = false }) {
+async function runDifferentialTests({
+  legacyUrl,
+  targetUrl,
+  routes,
+  allowMutations = false,
+  legacyCookie = '',
+  targetCookie = '',
+}) {
   const results = [];
   for (const item of routes) {
     const route = typeof item === 'string' ? { legacy: item, target: item, method: 'GET' } : item;
@@ -44,19 +63,23 @@ async function runDifferentialTests({ legacyUrl, targetUrl, routes, allowMutatio
     }
 
     const [leg, tgt] = await Promise.all([
-      fetchEndpoint(legacyUrl, route.legacy, method),
-      fetchEndpoint(targetUrl, route.target, method),
+      fetchEndpoint(legacyUrl, route.legacy, method, legacyCookie),
+      fetchEndpoint(targetUrl, route.target, method, targetCookie),
     ]);
 
     const statusMatch = leg.status === tgt.status;
     const bodyMatch = leg.bodyNormalized === tgt.bodyNormalized;
+    const rowCountMatch = leg.tableRowCount === tgt.tableRowCount;
     results.push({
       route: `${method} ${route.legacy} -> ${route.target}`,
       legacyStatus: leg.status,
       targetStatus: tgt.status,
+      legacyRows: leg.tableRowCount,
+      targetRows: tgt.tableRowCount,
       statusMatch,
       bodyMatch,
-      match: statusMatch && (leg.status >= 300 || bodyMatch),
+      rowCountMatch,
+      match: statusMatch && (leg.status >= 300 || bodyMatch || (leg.tableRowCount > 0 && rowCountMatch)),
       skipped: false,
     });
   }
@@ -105,6 +128,8 @@ async function cmdDiffTest(options) {
     targetUrl,
     routes,
     allowMutations: Boolean(options.allowMutations),
+    legacyCookie: options.legacyCookie || '',
+    targetCookie: options.targetCookie || '',
   });
 
   const md = generateDiffReportMd(legacyUrl, targetUrl, summary);

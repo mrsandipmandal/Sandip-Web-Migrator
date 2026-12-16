@@ -2,8 +2,9 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const { extractMicroSignals } = require('./query_extractor');
 
-const IGNORE_DIRS = new Set(['node_modules', 'vendor', '.git', 'test-results', 'playwright-report']);
+const IGNORE_DIRS = new Set(['node_modules', 'vendor', '.git', 'test-results', 'playwright-report', '.worktrees']);
 
 function walkFiles(dir, baseDir = dir) {
   const results = [];
@@ -22,14 +23,33 @@ function walkFiles(dir, baseDir = dir) {
   return results;
 }
 
-function extractSqlTables(content) {
+function extractSqlMetadata(content) {
   const tables = new Set();
-  const re = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"]?([a-zA-Z0-9_]+)[`"]?/gi;
+  const primaryKeys = {};
+  let hasZeroDateDefault = false;
+
+  const blockRe = /CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`"]?([a-zA-Z0-9_]+)[`"]?\s*\(([\s\S]*?)\)\s*[^;]*;/gi;
   let m;
-  while ((m = re.exec(content)) !== null) {
-    tables.add(m[1]);
+  while ((m = blockRe.exec(content)) !== null) {
+    const tbl = m[1];
+    const body = m[2];
+    tables.add(tbl);
+    const pkMatch = body.match(/PRIMARY\s+KEY\s*\(\s*[`"]?([a-zA-Z0-9_]+)[`"]?\s*\)/i);
+    if (pkMatch) {
+      primaryKeys[tbl] = pkMatch[1];
+    } else {
+      const inlinePk = body.match(/[`"]?([a-zA-Z0-9_]+)[`"]?\s+[a-zA-Z0-9()]+\s+[^,\n]*\bPRIMARY\s+KEY\b/i);
+      if (inlinePk) primaryKeys[tbl] = inlinePk[1];
+    }
+    if (/0000-00-00/.test(body)) {
+      hasZeroDateDefault = true;
+    }
   }
-  return [...tables];
+  return { tables: [...tables], primaryKeys, hasZeroDateDefault };
+}
+
+function extractSqlTables(content) {
+  return extractSqlMetadata(content).tables;
 }
 
 function analyzePhpFile(relPath, content) {
@@ -84,6 +104,7 @@ function discoverProject(sourceDir) {
 
   const files = walkFiles(absSource);
   const sqlTables = new Set();
+  const primaryKeys = {};
   const riskFlags = [];
   const moduleMap = new Map();
   const traceability = [];
@@ -95,7 +116,12 @@ function discoverProject(sourceDir) {
     const content = fs.readFileSync(file.fullPath, 'utf8');
 
     if (ext === '.sql') {
-      for (const t of extractSqlTables(content)) sqlTables.add(t);
+      const meta = extractSqlMetadata(content);
+      for (const t of meta.tables) sqlTables.add(t);
+      Object.assign(primaryKeys, meta.primaryKeys);
+      if (meta.hasZeroDateDefault) {
+        riskFlags.push(`Legacy 0000-00-00 date default in ${file.relPath} (convert to nullable/ISO dates)`);
+      }
       if (/CREATE\s+(?:PROCEDURE|FUNCTION|TRIGGER)/i.test(content)) {
         riskFlags.push(`Stored procedure/trigger detected in ${file.relPath} (requires manual review)`);
       }
@@ -151,12 +177,16 @@ function discoverProject(sourceDir) {
     throw new Error(`No supported source files (.php, .sql, .js, .ts, .html) found in ${absSource}`);
   }
 
+  const microSignals = extractMicroSignals(absSource);
+
   return {
     project_name: path.basename(absSource),
     source_path: absSource,
     source_stack: 'procedural-php-mysql',
     sql_tables: [...sqlTables],
+    primary_keys: primaryKeys,
     risk_flags: [...new Set(riskFlags)],
+    micro_signals: microSignals,
     modules,
     traceability,
   };

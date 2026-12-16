@@ -2,6 +2,8 @@
 
 - **Source Stack:** `{{SOURCE_STACK}}`
 - **Target Stack:** `{{TARGET_STACK}}`
+- **UI Theme / Template:** `{{UI_THEME}}` (`bootstrap` | `tailwind` | `custom` | `legacy-parity`)
+- **Micro-Detail Memory:** `MIGRATION_MEMORY.json` (SQL `LIMIT`/`ORDER`, `stat=0` polarity, `mpass`/MD5 auth, Drive/local assets, TDS/GST formulas)
 - **Legacy URL:** `{{LEGACY_URL}}`
 - **Target URL:** `{{TARGET_URL}}`
 - **Generated At:** `{{TIMESTAMP}}`

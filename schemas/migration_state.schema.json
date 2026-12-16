@@ -75,6 +75,19 @@
       "enum": ["schema-only", "schema-and-data"],
       "description": "Database migration mode."
     },
+    "ui_theme": {
+      "type": "string",
+      "enum": ["bootstrap", "tailwind", "custom", "legacy-parity"],
+      "description": "Selected UI design system / template mode."
+    },
+    "template_dir": {
+      "type": "string",
+      "description": "Custom HTML/CSS/Blade template directory path when ui_theme is custom."
+    },
+    "memory_file": {
+      "type": "string",
+      "description": "Filename or path of the persistent MIGRATION_MEMORY.json contract ledger."
+    },
     "traceability": {
       "type": "array",
       "description": "Feature traceability matrix mapping legacy files to target equivalents.",

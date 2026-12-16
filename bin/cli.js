@@ -18,6 +18,9 @@ const { generateDatabaseVerificationArtifacts } = require('../src/db_engine');
 const { generateStranglerArtifacts } = require('../src/strangler');
 const { cmdDiffTest } = require('../src/diff_test');
 const { auditTargetParity, generateParityAuditReportMd } = require('../src/query_parity');
+const { buildMigrationMemory, writeMigrationMemory } = require('../src/memory');
+const { applyUiThemeToLaravel } = require('../src/ui_themes');
+const { inspectRuntimeReadiness } = require('../src/runtime_check');
 
 const PKG_ROOT = path.resolve(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8'));
@@ -33,8 +36,12 @@ Usage:
   sandip-web-migrator migrate <source> [options]             Discover & initialize migration in a separate output dir
     --output <dir>                                           Custom output path (default: <source>-migrated)
     --target-stack <stack>                                   Target stack (default: laravel-13-react)
+    --ui <bootstrap|tailwind|custom|legacy-parity>           UI template engine (default: bootstrap)
+    --template-dir <path>                                    Custom HTML/CSS/Blade template directory for --ui custom
     --strategy <hybrid|strangler>                            Migration strategy (default: hybrid)
     --db-mode <schema-only|schema-and-data>                  Database mode (default: schema-only)
+  sandip-web-migrator apply-ui --dir <t> --ui <theme>        Apply or switch Bootstrap/Tailwind/Custom UI template
+  sandip-web-migrator runtime-check [--dir <t>]              Check PHP PDO drivers, .gitignore, and secret permissions
   sandip-web-migrator repair [options]                       Verify, repair, or rollback a migration
     --dir <path>                                             Migrated project directory (default: cwd)
     --module <name>                                          Repair specific module
@@ -106,6 +113,8 @@ function cmdMigrate(args) {
 
   const customOutput = getFlagValue(args, '--output');
   const targetStack = getFlagValue(args, '--target-stack') || 'laravel-13-react';
+  const uiTheme = getFlagValue(args, '--ui') || 'bootstrap';
+  const templateDir = getFlagValue(args, '--template-dir') || '';
   const strategy = getFlagValue(args, '--strategy') || 'hybrid';
   const dbMode = getFlagValue(args, '--db-mode') || 'schema-only';
 
@@ -125,6 +134,9 @@ function cmdMigrate(args) {
     output_path: outputDir,
     strategy,
     db_mode: dbMode,
+    ui_theme: uiTheme,
+    ...(templateDir ? { template_dir: path.resolve(templateDir) } : {}),
+    memory_file: 'MIGRATION_MEMORY.json',
     traceability: discovery.traceability,
     modules: discovery.modules,
   };
@@ -133,9 +145,12 @@ function cmdMigrate(args) {
   fs.writeFileSync(path.join(outputDir, 'MIGRATION_PLAN.md'), generateMigrationPlanMd(discovery, state), 'utf8');
   fs.writeFileSync(path.join(outputDir, 'README.md'), generateRunbookReadme(state), 'utf8');
 
+  const memory = buildMigrationMemory(discovery, state);
+  writeMigrationMemory(outputDir, memory);
+
   // Wave codegen, DB integrity artifacts, and optional Strangler proxy config
   runWaveCodegen(outputDir, state);
-  generateDatabaseVerificationArtifacts(outputDir, state);
+  generateDatabaseVerificationArtifacts(outputDir, state, discovery.primary_keys || {});
   if (strategy === 'strangler') {
     generateStranglerArtifacts(outputDir, state);
   }
@@ -148,10 +163,12 @@ function cmdMigrate(args) {
   console.log(JSON.stringify({
     source_project_path: state.source_path,
     migrated_project_path: state.output_path,
+    ui_theme: state.ui_theme,
     migration_status: state.current_phase,
     total_modules: state.modules.length,
+    memory_contracts: memory.checklist.length,
     security_gate: audit.gate,
-    reports: ['MIGRATION_PLAN.md', 'MIGRATION_REPORT.md', 'SECURITY_REPORT.md', 'README.md'],
+    reports: ['MIGRATION_PLAN.md', 'MIGRATION_MEMORY.json', 'MIGRATION_REPORT.md', 'SECURITY_REPORT.md', 'README.md'],
   }, null, 2));
 }
 
@@ -263,11 +280,29 @@ if (!command || command === '--help' || command === '-h') {
     dir: getFlagValue(rest, '--dir'),
     legacyUrl: getFlagValue(rest, '--legacy-url'),
     targetUrl: getFlagValue(rest, '--target-url'),
+    legacyCookie: getFlagValue(rest, '--legacy-cookie'),
+    targetCookie: getFlagValue(rest, '--target-cookie'),
     allowMutations: rest.includes('--allow-mutations'),
   }).catch((err) => {
     console.error(err);
     process.exit(1);
   });
+} else if (command === 'apply-ui') {
+  const dir = path.resolve(getFlagValue(rest, '--dir') || process.cwd());
+  const uiTheme = getFlagValue(rest, '--ui') || 'bootstrap';
+  const templateDir = getFlagValue(rest, '--template-dir') || '';
+  const statePath = path.join(dir, 'migration_state.json');
+  const state = fs.existsSync(statePath) ? JSON.parse(fs.readFileSync(statePath, 'utf8')) : { project_name: path.basename(dir) };
+  state.ui_theme = uiTheme;
+  if (templateDir) state.template_dir = path.resolve(templateDir);
+  const files = applyUiThemeToLaravel(dir, state);
+  if (fs.existsSync(statePath)) fs.writeFileSync(statePath, JSON.stringify(state, null, 2) + '\n', 'utf8');
+  console.log(JSON.stringify({ ui_theme: uiTheme, generated_files: files }, null, 2));
+} else if (command === 'runtime-check') {
+  const dir = path.resolve(getFlagValue(rest, '--dir') || process.cwd());
+  const report = inspectRuntimeReadiness(dir);
+  console.log(JSON.stringify(report, null, 2));
+  if (!report.passed) process.exit(1);
 } else if (command === 'parity-audit') {
   const source = getFlagValue(rest, '--source');
   const dir = getFlagValue(rest, '--dir') || process.cwd();
