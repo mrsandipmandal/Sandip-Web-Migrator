@@ -171,7 +171,7 @@ jobs:
           /tmp/swm-venv/bin/swm parity-audit --source "$GITHUB_WORKSPACE/tests/fixtures/legacy-php-crud" --dir /tmp/wheel-migrated
           /tmp/swm-venv/bin/swm runtime-check --dir /tmp/wheel-migrated
           /tmp/swm-venv/bin/swm repair --dir /tmp/wheel-migrated --verify
-          python3 -m unittest discover -s "$GITHUB_WORKSPACE/tests" -v
+          /tmp/swm-venv/bin/python -m unittest discover -s "$GITHUB_WORKSPACE/tests" -v
 
   php-lint:
     name: Lint Legacy PHP Fixture

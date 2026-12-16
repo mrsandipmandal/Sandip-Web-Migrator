@@ -19,16 +19,19 @@
 `sandip-web-migrator` solves this by combining **First-Party MCP Tools (`swm mcp`)**, **Persistent Micro-Detail Memory (`MIGRATION_MEMORY.json` + `migration_state.json`)**, **Selectable UI Themes**, and **5-Gate Verification**:
 
 ```mermaid
-flowchart LR
-    A["Phase 1: Discovery & MIGRATION_MEMORY"] --> B["Phase 2: Baseline E2E Tests"]
-    B --> C["Phase 3: Migrate 1 Wave (Bootstrap / Tailwind / Custom UI)"]
-    C --> D["Phase 4: Tests + Diff-Test + Parity-Audit"]
-    D -->|Pass| E["Git Checkpoint & Next Module"]
-    E -->|Pending Modules| C
-    D -->|Fail <= 5| F["Self-Healing Patch"]
-    F --> D
-    D -->|Fail > 5| G["ERROR_REPORT.md & Stop"]
-    E -->|All Committed| H["Phase 5: Security Gate & Final Handover"]
+flowchart TB
+    Src["Legacy App + DB (Read-Only)"] --> MCP["First-Party MCP Server (swm mcp) / PyPI CLI"]
+    MCP --> P1["Phase 1: Deep Discovery & MIGRATION_MEMORY.json\n(SQL LIMIT/ORDER, FIND_IN_SET, stat=0, md5/mpass, Assets, Formulas)"]
+    P1 --> P2["Phase 2: Baseline Playwright E2E Suite"]
+    P2 --> UI{"Phase 3: UI Theme & Wave Codegen\n--ui bootstrap | tailwind | custom | legacy-parity"}
+    UI --> Out["Separate Output (<source>-migrated/)\n+ Dynamic PK DB Importer + Runtime Auto-Tuner"]
+    Out --> P4["Phase 4: 4-Gate Verification\nUnit/E2E + Diff-Test + Parity-Audit + Runtime-Check"]
+    P4 -->|"Fail <= 5"| Rep["Self-Healing Repair Loop"]
+    Rep --> P4
+    P4 -->|"Fail > 5"| Blk["ERROR_REPORT.md & Stop"]
+    P4 -->|"Pass"| Ck["Git Checkpoint & Next Wave"]
+    Ck -->|"Pending Waves"| UI
+    Ck -->|"All Waves Committed"| P5["Phase 5: Security Gate (SAST + Dependency Audit)\n& Final Handover (README + MIGRATION_REPORT + SECURITY_REPORT)"]
 ```
 
 ---
