@@ -31,9 +31,12 @@ jobs:
 
           with open("schemas/migration_state.schema.json") as f:
               schema = json.load(f)
+          with open("schemas/migration_memory.schema.json") as f:
+              memory_schema = json.load(f)
+          jsonschema.Draft202012Validator.check_schema(memory_schema)
           with open("mcp-config.json") as f:
               mcp = json.load(f)
-          assert "mcpServers" in mcp, "mcp-config.json missing mcpServers"
+          assert "mcpServers" in mcp and "sandip-web-migrator" in mcp["mcpServers"], "mcp-config.json missing sandip-web-migrator"
 
           sample_state = {
               "project_name": "legacy-php-crud",
@@ -160,10 +163,15 @@ jobs:
           /tmp/swm-venv/bin/swm init --target /tmp/wheel-init
           test -f /tmp/wheel-init/SKILL.md
           test -f /tmp/wheel-init/mcp-config.json
-          /tmp/swm-venv/bin/swm migrate "$GITHUB_WORKSPACE/tests/fixtures/legacy-php-crud" --output /tmp/wheel-migrated
+          /tmp/swm-venv/bin/swm migrate "$GITHUB_WORKSPACE/tests/fixtures/legacy-php-crud" --output /tmp/wheel-migrated --ui tailwind
           test -f /tmp/wheel-migrated/MIGRATION_REPORT.md
+          test -f /tmp/wheel-migrated/MIGRATION_MEMORY.json
           test -f /tmp/wheel-migrated/SECURITY_REPORT.md
+          /tmp/swm-venv/bin/swm apply-ui --dir /tmp/wheel-migrated --ui custom --template-dir "$GITHUB_WORKSPACE/tests/fixtures/custom-html-theme"
+          /tmp/swm-venv/bin/swm parity-audit --source "$GITHUB_WORKSPACE/tests/fixtures/legacy-php-crud" --dir /tmp/wheel-migrated
+          /tmp/swm-venv/bin/swm runtime-check --dir /tmp/wheel-migrated
           /tmp/swm-venv/bin/swm repair --dir /tmp/wheel-migrated --verify
+          python3 -m unittest discover -s "$GITHUB_WORKSPACE/tests" -v
 
   php-lint:
     name: Lint Legacy PHP Fixture

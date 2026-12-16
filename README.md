@@ -1,33 +1,49 @@
 # Sandip Web Migrator
 
 [![CI](https://github.com/mrsandipmandal/Sandip-Web-Migrator/actions/workflows/ci.yml/badge.svg)](https://github.com/mrsandipmandal/Sandip-Web-Migrator/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/Sandip-Web-Migrator.svg)](https://pypi.org/project/Sandip-Web-Migrator/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-**An AI Agent Skill and MCP Server workflow that automates end-to-end, module-by-module migration of legacy web applications (e.g., procedural PHP + MySQL) to modern frameworks (e.g., Laravel, Next.js) — backed by Playwright E2E behavioral baselines, a bounded 5-retry self-healing loop, and automatic Git checkpoints.**
+**A zero-dependency PyPI package, first-party stdio MCP Server (`swm mcp`), and AI Agent Skill that automates non-destructive, module-by-module migration of legacy web applications (e.g., procedural PHP + MySQL) to modern stacks (Laravel, Next.js) — with persistent `MIGRATION_MEMORY.json`, selectable Bootstrap / Tailwind / Custom UI templates, Playwright E2E verification, SQL & feature parity auditing, a 5-retry self-healing loop, and Git checkpoints.**
 
 ---
 
 ## Why Sandip Web Migrator?
 
 "Big-bang" AI rewrites of legacy codebases fail because:
-1. Context windows overflow on multi-page apps.
-2. Behavior drifts silently from the original application.
+1. Context windows overflow on multi-page apps and subtle rules (`LIMIT 1`, `ORDER BY ASC`, `stat=0` active flags, `mpass`, GST/TDS math) get forgotten.
+2. Migrated pages drop Edit, Print, Export, Filter, or Modal features.
 3. Unbounded debug loops burn tokens without converging.
 
-`sandip-web-migrator` solves this by separating **Capabilities (MCP Tools)**, **Playbook (Skill SOP)**, and **Memory (`migration_state.json` + Git)**:
+`sandip-web-migrator` solves this by combining **First-Party MCP Tools (`swm mcp`)**, **Persistent Micro-Detail Memory (`MIGRATION_MEMORY.json` + `migration_state.json`)**, **Selectable UI Themes**, and **5-Gate Verification**:
 
 ```mermaid
 flowchart LR
-    A["Phase 1: Discovery & Blueprint"] --> B["Phase 2: Baseline E2E Tests"]
-    B --> C["Phase 3: Migrate 1 Module"]
-    C --> D["Phase 4: Playwright Verify"]
+    A["Phase 1: Discovery & MIGRATION_MEMORY"] --> B["Phase 2: Baseline E2E Tests"]
+    B --> C["Phase 3: Migrate 1 Wave (Bootstrap / Tailwind / Custom UI)"]
+    C --> D["Phase 4: Tests + Diff-Test + Parity-Audit"]
     D -->|Pass| E["Git Checkpoint & Next Module"]
     E -->|Pending Modules| C
     D -->|Fail <= 5| F["Self-Healing Patch"]
     F --> D
     D -->|Fail > 5| G["ERROR_REPORT.md & Stop"]
+    E -->|All Committed| H["Phase 5: Security Gate & Final Handover"]
 ```
+
+---
+
+## Key Features (v0.2.0)
+
+- **Non-Destructive Separate Output:** Always writes into `<source>-migrated/` or `--output <path>`; never modifies the original legacy application.
+- **Persistent Micro-Detail Memory (`MIGRATION_MEMORY.json`):** Automatically extracts and tracks SQL `LIMIT 1`, `ORDER BY ASC/DESC`, `FIND_IN_SET`, year-sharded tables (`_2024`, `_2025`, `_2026`), `stat=0` active polarity, `md5()` -> `Hash::make()` transparent upgrades, secondary `mpass` gates, Captcha, Google Drive `credentials.json`/`token.json` CSP whitelists, Tax/TDS formulas, and Indian currency-in-words helpers.
+- **Selectable UI Theme & Custom Template Engine:**
+  - `--ui bootstrap` *(Default)*: Bootstrap 5.3 + Bootstrap Icons, collapsed role-based sidebar (`main_menu`), CSS horizontal marquee, image preview modal, and print-ready styles.
+  - `--ui tailwind`: Tailwind CSS responsive sidebar, cards, modals, and form components.
+  - `--ui custom --template-dir <path>`: Copies static assets (`css/`, `js/`, `images/`) into `public/vendor/custom-theme/` and wraps your HTML/Blade layout cleanly.
+  - `--ui legacy-parity`: Preserves legacy AdminLTE-style structure with safe XSS escaping.
+- **Zero-Dependency Native Python MCP Server (`swm mcp`):** Exposes `swm_discover`, `swm_migrate`, `swm_memory`, `swm_apply_ui_template`, `swm_parity_audit`, `swm_runtime_check`, `swm_repair`, and `swm_status` over stdio JSON-RPC 2.0 without requiring `npm`.
+- **Dynamic Primary Key DB Integrity & Runtime Auto-Tuner:** Auto-detects non-`id` primary keys (`sl`, composite keys, or `COUNT(*)` fallback), checks `0000-00-00` nullable dates, validates PHP PDO drivers vs `phpunit.xml`, and checks `.gitignore` / `0600` credential permissions.
 
 ---
 
@@ -35,25 +51,40 @@ flowchart LR
 
 ```text
 Sandip-Web-Migrator/
-├── .github/workflows/ci.yml             # CI: JSON schema, PHP lint, MySQL E2E smoke test
-├── SKILL.md                             # Master 4-phase SOP for AI coding agents
-├── mcp-config.json                      # Env-parameterized MCP server configuration
+├── .github/workflows/
+│   ├── ci.yml                           # CI: JSON schemas, Node & Python MCP tests, PyPI wheel test, PHP+MySQL smoke test
+│   └── pypi-publish.yml                 # Automated PyPI Trusted Publishing (OIDC) on v* tags
+├── sandip_web_migrator/
+│   ├── cli.py                           # PyPI CLI entrypoint (swm / sandip-web-migrator)
+│   ├── mcp_server.py                    # Zero-dependency stdio MCP server (swm mcp)
+│   └── engine.py                        # Pure-Python discovery, parity audit, UI template & runtime engine
+├── bin/cli.js                           # Node CLI entrypoint
+├── src/
+│   ├── discovery.js                     # Dependency & SQL metadata discovery
+│   ├── query_extractor.js               # Micro-detail extractor (SQL, auth, formulas, UI widgets, assets)
+│   ├── memory.js                        # MIGRATION_MEMORY.json generator
+│   ├── ui_themes.js                     # Bootstrap / Tailwind / Custom HTML template engine
+│   ├── codegen.js                       # Framework wave scaffolding
+│   ├── db_engine.js                     # Dynamic-PK checksum SQL & data import checklist
+│   ├── query_parity.js                  # SQL LIMIT/ORDER, Edit/Print/Export & Menu parity verifier
+│   ├── runtime_check.js                 # PHP PDO driver, .gitignore & secret permission checker
+│   ├── diff_test.js                     # Session-aware shadow differential testing
+│   ├── security.js                      # Static SAST + dependency audit gate
+│   └── repair.js                        # Bounded 5-retry repair & Git rollback engine
 ├── schemas/
-│   └── migration_state.schema.json      # Strict JSON Schema for session persistence
+│   ├── migration_state.schema.json      # Strict JSON Schema for workflow state
+│   └── migration_memory.schema.json     # Schema for MIGRATION_MEMORY.json micro-contracts
 ├── templates/
-│   ├── MIGRATION_PLAN.template.md       # Discovery blueprint template
-│   ├── ERROR_REPORT.template.md         # Escalation report after 5 failed retries
-│   └── playwright.config.template.ts    # Base Playwright config (legacy vs target URL)
-├── references/
-│   ├── php-to-laravel.md                # Conversion rules: Procedural PHP -> Laravel 11
-│   ├── php-to-nextjs.md                 # Conversion rules: Procedural PHP -> Next.js
-│   ├── e2e-testing-standards.md         # Resilient baseline Playwright test guidelines
-│   └── self-healing-rules.md            # Diagnostic signals, minimal diffs, retry cap
-├── docs/
-│   └── adding-a-framework.md            # Guide for adding new source/target frameworks
-├── tests/fixtures/legacy-php-crud/      # 5-page procedural PHP + MySQL MVP test app
-├── CONTRIBUTING.md
-├── CODE_OF_CONDUCT.md
+│   ├── ui/bootstrap/layout.blade.php    # Bootstrap 5.3 layout shell
+│   ├── ui/tailwind/layout.blade.php     # Tailwind CSS layout shell
+│   ├── MIGRATION_PLAN.template.md
+│   ├── ERROR_REPORT.template.md
+│   └── playwright.config.template.ts
+├── references/                          # Framework conversion, E2E & repair SOPs
+├── tests/                               # Node CLI tests, Python MCP tests & legacy PHP+MySQL fixture
+├── SKILL.md                             # Master 5-phase SOP for AI coding agents
+├── mcp-config.json                      # Ready-to-merge MCP server configuration
+├── pyproject.toml
 └── LICENSE
 ```
 
@@ -61,45 +92,37 @@ Sandip-Web-Migrator/
 
 ## Prerequisites
 
-- **Node.js** `>= 20` & `npm` / `npx` (for MCP servers and Playwright)
-- **Git** (for per-module checkpoints)
-- **Source Runtime** (e.g., PHP `>= 8.1` + MySQL `8.0` for the included legacy PHP fixture)
-- **Target Runtime** (e.g., Composer + Laravel `11.x`, or Next.js `15.x`)
+- **Python** `>= 3.10` (PyPI package `Sandip-Web-Migrator` works standalone with **zero external pip dependencies** and no mandatory `npm` usage)
+- **Git** (for per-module checkpoints & rollback)
+- **Source & Target Runtimes** (e.g., PHP `>= 8.1` + MySQL `8.0` + Composer for Laravel; or Node.js `>= 20` for Next.js / Playwright MCP)
 
 ---
 
 ## Quick Start
 
-### 1. Install via PyPI (Recommended) or Git Clone
-
-Install the Python package (zero external pip dependencies):
+### 1. Install via PyPI (Recommended)
 
 ```bash
 pip install Sandip-Web-Migrator
 ```
 
-Then initialize the skill and MCP assets in your project, or run migration commands directly:
+Initialize agent assets or run commands directly:
 
 ```bash
 swm init
 swm doctor
 swm migrate /path/to/legacy-app --target-stack laravel-13-react --ui bootstrap
-swm migrate /path/to/legacy-app --ui tailwind
-swm migrate /path/to/legacy-app --ui custom --template-dir /path/to/my-theme
+swm migrate /path/to/legacy-app --ui tailwind --db-mode schema-and-data
+swm migrate /path/to/legacy-app --ui custom --template-dir /path/to/custom-theme
+swm apply-ui --dir /path/to/legacy-app-migrated --ui tailwind
 swm parity-audit --source /path/to/legacy-app --dir /path/to/legacy-app-migrated
 swm runtime-check --dir /path/to/legacy-app-migrated
 swm repair --dir /path/to/legacy-app-migrated --verify
 ```
 
-Alternatively, clone directly into your global skills directory:
-
-```bash
-git clone https://github.com/mrsandipmandal/Sandip-Web-Migrator.git ~/.agents/skills/sandip-web-migrator
-```
-
 ### 2. Configure MCP Servers
 
-Merge [`mcp-config.json`](mcp-config.json) into your agent's MCP configuration and export the required environment variables (never hardcode credentials):
+Merge [`mcp-config.json`](mcp-config.json) into your agent's MCP configuration (`swm mcp` runs natively in Python):
 
 ```bash
 export MIGRATOR_WORKSPACE="/path/to/your/legacy-project"
@@ -109,54 +132,32 @@ export LEGACY_DB_DSN="mysql://user:password@127.0.0.1:3306/legacy_db"
 | MCP Server | Package / Command | Purpose |
 | :--- | :--- | :--- |
 | `sandip-web-migrator` | `swm mcp` | Built-in Python stdio MCP server (`swm_discover`, `swm_migrate`, `swm_memory`, `swm_apply_ui_template`, `swm_parity_audit`, `swm_runtime_check`, `swm_repair`, `swm_status`) |
-| `filesystem` | `@modelcontextprotocol/server-filesystem` | Read legacy files, scaffold target app, update `migration_state.json` |
+| `filesystem` | `@modelcontextprotocol/server-filesystem` | Read legacy files, scaffold target app, update state files |
 | `shell` | `mcp-shell-server` | Run `php`, `composer`, `git`, and local dev servers |
 | `database` | `@bytebase/dbhub` | Read-only inspection of legacy tables, foreign keys, and sample data |
 | `playwright` | `@playwright/mcp@latest` | Execute E2E specs, capture DOM snapshots, console & network logs |
 
-### 3. Run a Migration
+### 3. Five-Phase Workflow
 
-Prompt your AI agent:
-
-> *"Use `sandip-web-migrator` to migrate this legacy PHP + MySQL app to Laravel 11."*
-
-The agent executes **4 strict sequential phases**:
-
-1. **Phase 1 — Discovery & Blueprinting:** Scans the legacy codebase and DB schema, produces `MIGRATION_PLAN.md` and `migration_state.json` (`status: "pending"`), and waits for your confirmation before writing target code.
-2. **Phase 2 — Baseline E2E Generation:** Starts the legacy app (`http://localhost:8000`), writes Playwright E2E specs (`tests/e2e/*.spec.ts`), and verifies **all** tests pass against the legacy app.
-3. **Phase 3 — Module-by-Module Migration:** Picks the highest-priority `pending` module, loads the matching guide from `references/`, and implements only that module.
-4. **Phase 4 — Verification, Self-Healing & Checkpoint:** Points Playwright at the target app (`http://localhost:8001`).
-   - **On Pass:** Commits `migrate(<module_name>): verified via E2E` and moves to the next module.
-   - **On Fail:** Captures trace/console/network/server logs, applies a targeted fix, increments `retry_count` (hard limit: **5**). If still failing at 5, writes `ERROR_REPORT.md` and halts for human review.
+1. **Phase 1 — Discovery & `MIGRATION_MEMORY.json`:** Scans source code & DB schema, extracts SQL/auth/asset/UI contracts into `MIGRATION_MEMORY.json`, and builds `MIGRATION_PLAN.md`.
+2. **Phase 2 — Baseline E2E Generation:** Generates Playwright E2E specs (`tests/e2e/*.spec.ts`) against the legacy application.
+3. **Phase 3 — Wave & Module Migration:** Migrates module by module using the chosen `--ui` theme (`bootstrap`, `tailwind`, `custom`, or `legacy-parity`) and `MIGRATION_MEMORY.json` contracts.
+4. **Phase 4 — 5-Gate Verification & Self-Healing:** Runs unit/E2E tests, `swm diff-test`, `swm parity-audit`, and `swm runtime-check`. Enforces a hard limit of **5 repair retries** per module before writing `ERROR_REPORT.md`.
+5. **Phase 5 — Pre-Delivery Security Gate & Handover:** Runs `composer audit` / `npm audit` + static SAST checks, generates `SECURITY_REPORT.md`, `MIGRATION_REPORT.md`, and production/local `README.md`.
 
 ---
 
-## Testing the Included Legacy Fixture
-
-A complete 5-page procedural PHP + MySQL app (`login.php`, `logout.php`, `index.php`, `create.php`, `edit.php`, `delete.php`) is included in [`tests/fixtures/legacy-php-crud/`](tests/fixtures/legacy-php-crud/README.md):
+## Testing Locally
 
 ```bash
-# 1. Load schema & seed data
-mysql -u root -p < tests/fixtures/legacy-php-crud/schema.sql
+# Node CLI & parity tests
+node --test tests/cli.test.js
 
-# 2. Start PHP server
-DB_USER=root DB_PASS=yourpass php -S 127.0.0.1:8000 -t tests/fixtures/legacy-php-crud
+# Python MCP & engine tests
+python3 -m unittest discover -s tests -v
 ```
 
-Demo login: `demo@example.com` / `password123`.
-
 ---
-
-## Packaging & Distribution
-
-- **PyPI Package (`Sandip-Web-Migrator`):** Zero-dependency Python CLI (`sandip-web-migrator` / `swm`) bundling the Agent Skill, MCP config, and migration engines. Automated releases run via [`.github/workflows/pypi-publish.yml`](.github/workflows/pypi-publish.yml) using PyPI Trusted Publishing (OIDC) on `v*` tags.
-- **GitHub / AI Agent Skill:** Can also be cloned directly into `~/.agents/skills/sandip-web-migrator`.
-
----
-
-## Contributing
-
-Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/adding-a-framework.md](docs/adding-a-framework.md) for adding new framework conversion guides or legacy test fixtures.
 
 ## License
 
