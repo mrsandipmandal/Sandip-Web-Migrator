@@ -51,7 +51,7 @@ Execute every migration into a **separate output directory** (`<source>-migrated
 ## Phase 4: Verification, Self-Healing & Git Checkpoint
 
 1. Serve the target application at `target_url` (e.g., `http://localhost:8001`).
-2. Run the active module's `e2e_spec` with `BASE_URL=<target_url>`, target unit/integration tests, and `swm diff-test` (with side-effect guard).
+2. Run the active module's `e2e_spec` with `BASE_URL=<target_url>`, target unit/integration tests, `swm diff-test` (with side-effect guard), and `swm parity-audit --source <source> --dir <output_dir>` to ensure exact SQL (`LIMIT 1`, `ORDER BY`, `FIND_IN_SET`), Edit/Print/Export companion coverage, and sidebar parity.
 3. **On Failure — Repair Engine (`references/self-healing-rules.md`):**
    - Check `retry_count` in `migration_state.json`. If `retry_count >= 5`:
      1. Set module `status` to `"blocked"` and `current_phase` to `"blocked"`.
@@ -67,7 +67,7 @@ Execute every migration into a **separate output directory** (`<source>-migrated
 ## Phase 5: Pre-Delivery Test, Security Gate & Final Handover
 
 Before returning the final migrated application path:
-1. Run the **full regression test suite** (`php artisan test` / `npm test` + all Playwright E2E specs + `swm diff-test`).
+1. Run the **full regression test suite** (`php artisan test` / `npm test` + all Playwright E2E specs + `swm diff-test` + `swm parity-audit --source <source> --dir <output_dir>`).
 2. Run the **Security & Vulnerability Audit** (`swm repair --verify`): `composer audit` / `npm audit` + static checks for secrets, SQLi, XSS, CSRF, weak crypto, IDOR, and `APP_DEBUG=false`. Generate `SECURITY_REPORT.md`.
 3. Generate `README.md` (Local + Production Server Runbook) and `MIGRATION_REPORT.md` (Completeness Score, Traceability Matrix, Missing Features, Pending Manual Tasks).
 4. **Honest Completion Status:**

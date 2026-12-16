@@ -187,3 +187,36 @@ test('Python CLI entrypoint works via python3 -m sandip_web_migrator.cli', () =>
   assert.equal(res.status, 0);
   assert.match(res.stdout.trim(), /^\d+\.\d+\.\d+$/);
 });
+
+test('parity-audit detects SQL LIMIT 1 / Edit / Print gaps and passes when parity is present', () => {
+  const srcDir = fs.mkdtempSync(path.join(os.tmpdir(), 'swm-par-src-'));
+  const tgtDir = fs.mkdtempSync(path.join(os.tmpdir(), 'swm-par-tgt-'));
+  try {
+    fs.writeFileSync(path.join(srcDir, 'news.php'), "<?php $r = $db->search_custom($f, $o, 'limit 1', ['sl'=>'DESC']); // FIND_IN_SET\n", 'utf8');
+    fs.writeFileSync(path.join(srcDir, 'item_edit.php'), '<?php // edit page\n', 'utf8');
+    fs.writeFileSync(path.join(srcDir, 'item_print.php'), '<?php // print page\n', 'utf8');
+    fs.writeFileSync(path.join(srcDir, 'item_xl.php'), '<?php // export csv\n', 'utf8');
+
+    // Target missing parity features -> fails
+    fs.writeFileSync(path.join(tgtDir, 'Controller.php'), "<?php return DB::table('news')->get();\n", 'utf8');
+    const failRes = runCli(['parity-audit', '--source', srcDir, '--dir', tgtDir]);
+    assert.equal(failRes.status, 1);
+    const failJson = JSON.parse(failRes.stdout);
+    assert.equal(failJson.passed, false);
+
+    // Target with full parity -> passes
+    fs.writeFileSync(
+      path.join(tgtDir, 'Controller.php'),
+      "<?php\n$n = DB::table('news')->whereRaw('FIND_IN_SET(?, csp_id)', [$u])->first();\nfunction updateItem() { return response()->streamDownload(fn() => fputcsv(fopen('php://output','w'), []), 'a.csv'); }\n// window.print()\n",
+      'utf8'
+    );
+    const passRes = runCli(['parity-audit', '--source', srcDir, '--dir', tgtDir]);
+    assert.equal(passRes.status, 0, passRes.stderr);
+    const passJson = JSON.parse(passRes.stdout);
+    assert.equal(passJson.passed, true);
+    assert.equal(passJson.parity_score, 100);
+  } finally {
+    fs.rmSync(srcDir, { recursive: true, force: true });
+    fs.rmSync(tgtDir, { recursive: true, force: true });
+  }
+});

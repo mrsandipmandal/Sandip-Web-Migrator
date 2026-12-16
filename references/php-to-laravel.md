@@ -49,3 +49,13 @@ Use these rules during **Phase 3 (Module-by-Module Migration)** when `target_sta
 
 - Move all hardcoded DB credentials, app URLs, and API keys into `.env` and `config/`.
 - Never commit `.env` with production secrets; keep `.env.example` up to date.
+
+## 6. SQL Query, Sidebar Menu & Feature Parity Rules (Zero-Gap Mandate)
+
+Never simplify legacy pages into "create + basic list" stubs or guess query clauses:
+- **Exact `LIMIT` Parity:** Always inspect legacy `LIMIT` (`limit 1` / `search_custom(..., 'limit 1', ...)` -> `->first()`). Never widen a single-row ticker or latest-item query into `->get()`.
+- **Exact `ORDER BY` Parity:** Preserve FIFO vs LIFO ordering (e.g., pending admin queues ordered `ASC` by date/id vs news/history ordered `DESC`).
+- **Exact `WHERE` & Operator Precedence:** Preserve parenthesized `AND`/`OR` groupings, `FIND_IN_SET(...)` visibility checks, dual `stat`+`actnum` flags, and `eby`/`cspid` filters.
+- **Dynamic Sidebar (`main_menu`) Parity:** Do not duplicate hardcoded sidebar links underneath `Dynamic Menu (Role-Assigned)`, and keep parent dropdowns collapsed unless a child route matches the current URL.
+- **Full Companion Page Coverage:** Every legacy `*_edit.php`/`*_edt.php`, `*_print.php`/`*_prnt.php`, `*_xl.php`/`_export.php`, date-range/status filter, image preview modal, marquee ticker, and pagination control MUST have a complete migrated counterpart.
+- **Run `parity-audit` Before Completion:** Execute `sandip-web-migrator parity-audit --source <src> --dir <target>` alongside `diff-test` against real imported data before marking any module `committed` or `completed`.

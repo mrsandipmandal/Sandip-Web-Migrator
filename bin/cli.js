@@ -17,6 +17,7 @@ const { runWaveCodegen } = require('../src/codegen');
 const { generateDatabaseVerificationArtifacts } = require('../src/db_engine');
 const { generateStranglerArtifacts } = require('../src/strangler');
 const { cmdDiffTest } = require('../src/diff_test');
+const { auditTargetParity, generateParityAuditReportMd } = require('../src/query_parity');
 
 const PKG_ROOT = path.resolve(__dirname, '..');
 const pkg = JSON.parse(fs.readFileSync(path.join(PKG_ROOT, 'package.json'), 'utf8'));
@@ -47,6 +48,7 @@ Usage:
     --legacy-url <url>                                       Legacy server URL (default: http://localhost:8000)
     --target-url <url>                                       Target server URL (default: http://localhost:8001)
     --allow-mutations                                        Allow non-GET shadow requests (use with mocks only)
+  sandip-web-migrator parity-audit --source <src> --dir <t>  Verify SQL LIMIT/ORDER, Edit/Print/Export & Menu parity
   sandip-web-migrator validate [file]                        Validate migration_state.json
   sandip-web-migrator doctor                                 Check local runtime prerequisites
   sandip-web-migrator --version                              Print version
@@ -266,6 +268,18 @@ if (!command || command === '--help' || command === '-h') {
     console.error(err);
     process.exit(1);
   });
+} else if (command === 'parity-audit') {
+  const source = getFlagValue(rest, '--source');
+  const dir = getFlagValue(rest, '--dir') || process.cwd();
+  if (!source) {
+    console.error('Error: --source <path> is required for parity-audit.');
+    process.exit(1);
+  }
+  const audit = auditTargetParity(source, dir);
+  const reportPath = path.join(path.resolve(dir), 'PARITY_AUDIT_REPORT.md');
+  fs.writeFileSync(reportPath, generateParityAuditReportMd(source, dir, audit), 'utf8');
+  console.log(JSON.stringify({ parity_score: audit.score, passed: audit.passed, report: reportPath, checks: audit.checks }, null, 2));
+  if (!audit.passed) process.exit(1);
 } else if (command === 'validate') {
   cmdValidate(rest);
 } else if (command === 'doctor') {

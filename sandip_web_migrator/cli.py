@@ -101,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args[0] in ("--help", "-h"):
         print(f"sandip-web-migrator v{__version__} (PyPI CLI)")
-        print("Commands: init, migrate, repair, status, diff-test, validate, doctor, --version")
+        print("Commands: init, migrate, repair, status, diff-test, parity-audit, validate, doctor, --version")
         return 0
     if args[0] in ("--version", "-v"):
         print(__version__)
